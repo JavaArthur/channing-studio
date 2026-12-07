@@ -1,5 +1,6 @@
 import { cache } from 'react'
-import { getCategories, getPostBySlug, incrementViewCount, isPubliclyAccessiblePost } from '@/lib/db'
+import { getCategories, incrementViewCount, isPubliclyAccessiblePost } from '@/lib/db'
+import { getCachedPublicPostBySlug } from '@/lib/public-post-cache'
 import { getAppCloudflareContext } from '@/lib/cloudflare'
 import { verifyPassword } from '@/lib/password'
 import { notFound } from 'next/navigation'
@@ -13,7 +14,6 @@ import { DownloadMarkdown } from '@/components/DownloadMarkdown'
 import { TwitterEmbedsEnhancer } from '@/components/TwitterEmbedsEnhancer'
 import { getSiteHeaderData } from '@/lib/site'
 import { cachedPublicData, PUBLIC_CACHE_TAGS } from '@/lib/public-cache'
-import { getPublicContentCacheNamespace } from '@/lib/cache'
 import { getSiteUrl } from '@/lib/site-config'
 import { PUBLIC_PROFILE } from '@/lib/public-profile'
 import { resolveRequestTheme } from '@/lib/server-appearance'
@@ -30,11 +30,7 @@ export const dynamicParams = true
 const loadPost = cache(async (slug: string) => {
   const { env } = await getAppCloudflareContext()
   if (!env?.DB) return null
-  return getPostBySlug(
-    env.DB,
-    slug,
-    getPublicContentCacheNamespace(env),
-  ).catch(() => null)
+  return getCachedPublicPostBySlug(env.DB, slug).catch(() => null)
 })
 
 export async function generateMetadata({

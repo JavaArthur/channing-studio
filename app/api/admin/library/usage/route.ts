@@ -7,11 +7,13 @@ import { itemReferenceSchema, librarySearchSchema, parseLibrary } from '@/lib/li
 import {
   clearLibraryHistory,
   getLibraryUsage,
+  getRecentSearches,
   pinCollectionItem,
   recordLibraryRead,
   recordLibrarySearch,
   setCollectionPreference,
 } from '@/lib/repositories/library-usage'
+import { listPinnedCollections } from '@/lib/repositories/library'
 const schema = z.discriminatedUnion('action', [
   itemReferenceSchema.extend({ action: z.literal('read') }),
   z.object({ action: z.literal('search'), query: librarySearchSchema }).strict(),
@@ -35,6 +37,13 @@ export async function GET(req: NextRequest) {
     return jsonError('Unauthorized', 401)
   const route = await getRouteEnvWithDb()
   if (!route.ok) return route.response
+  const scope = req.nextUrl.searchParams.get('scope')
+  if (scope === 'searches') {
+    return jsonOk({ searches: await getRecentSearches(route.db) })
+  }
+  if (scope === 'pinned') {
+    return jsonOk({ collections: await listPinnedCollections(route.db) })
+  }
   return jsonOk(await getLibraryUsage(route.db))
 }
 export async function POST(req: NextRequest) {

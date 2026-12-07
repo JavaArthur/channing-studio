@@ -32,6 +32,9 @@ function mapTool(row: ToolRow): Tool {
   return { ...row, tags: parseTags(row.tags) }
 }
 
+const ADMIN_TOOL_COLUMNS =
+  'id, name, url, type, description, tags, icon, is_hidden, is_pinned, sort_order, created_at, updated_at'
+
 export async function getTools(
   db: Database,
   options: { includeHidden?: boolean; limit?: number } = {},
@@ -41,7 +44,7 @@ export async function getTools(
     ? Math.max(0, Math.min(Math.trunc(options.limit), 100))
     : undefined
   const query = db.prepare(
-    `SELECT ${options.includeHidden ? '*' : publicResourceColumns('tools')} FROM tools
+    `SELECT ${options.includeHidden ? ADMIN_TOOL_COLUMNS : publicResourceColumns('tools')} FROM tools
      ${options.includeHidden ? '' : 'WHERE is_hidden = 0 AND published_payload IS NOT NULL'}
      ORDER BY is_pinned DESC, sort_order ASC, created_at DESC${limit === undefined ? '' : ' LIMIT ?'}`,
   )

@@ -3,6 +3,7 @@ import { COOKIE_NAME, isAdminAuthenticated } from '@/lib/admin-auth'
 import { getRouteEnvWithDb, jsonError, jsonOk } from '@/lib/server/route-helpers'
 import { publishResource } from '@/lib/repositories/publications'
 import { invalidatePublicContentCache } from '@/lib/cache'
+import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/public-cache'
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ kind: string; id: string }> },
@@ -20,6 +21,7 @@ export async function POST(
     if (!(await publishResource(route.db, kind as 'tools' | 'prompts', Number(id), publish)))
       return jsonError('资源不存在', 404)
     await invalidatePublicContentCache(route.env)
+    revalidatePublicTags(kind === 'tools' ? PUBLIC_CACHE_TAGS.tools : PUBLIC_CACHE_TAGS.prompts)
     return jsonOk({ success: true })
   } catch {
     return jsonError('发布操作失败', 500)

@@ -247,9 +247,31 @@ export async function ensureDefaultImageProfileId(db: D1Database): Promise<numbe
   return firstRow.id
 }
 
-export async function ensureAiImageConfigInfrastructure(
-  db: D1Database,
-): Promise<void> {
+const ensuredAiImageConfigDbs = new WeakSet<D1Database>()
+const ensuringAiImageConfigDbs = new WeakMap<D1Database, Promise<void>>()
+
+async function seedDefaultAiImageActions(db: D1Database): Promise<void> {
+  const statements = DEFAULT_IMAGE_ACTIONS.map((seed) =>
+    db.prepare(`
+      INSERT OR IGNORE INTO ai_image_actions (
+        action_key, label, description, prompt, aspect_ratio, resolution, size, quality, sort_order, is_builtin
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).bind(
+      seed.action_key,
+      seed.label,
+      seed.description,
+      seed.prompt,
+      seed.aspect_ratio,
+      seed.resolution,
+      deriveLegacySizeFromAspectRatio(seed.aspect_ratio, seed.size),
+      deriveLegacyQualityFromResolution(seed.resolution, seed.quality),
+      seed.sort_order,
+    ),
+  )
+  await db.batch(statements)
+}
+
+async function runFullAiImageConfigSetup(db: D1Database): Promise<void> {
   await ensureAiImageProviderProfilesTable(db)
   await ensureAiImageActionsTable(db)
 
@@ -261,6 +283,63 @@ export async function ensureAiImageConfigInfrastructure(
       WHERE profile_id IS NULL
     `).bind(defaultProfileId).run()
   }
+}
+
+export async function ensureAiImageConfigInfrastructure(
+  db: D1Database,
+): Promise<void> {
+  if (ensuredAiImageConfigDbs.has(db)) return
+
+  const inFlight = ensuringAiImageConfigDbs.get(db)
+  if (inFlight) return inFlight
+
+  const task = (async () => {
+    try {
+      const probe = await db.prepare(`
+        SELECT
+          (SELECT COUNT(*) FROM ai_image_actions) AS action_count,
+          (SELECT COUNT(*) FROM ai_image_provider_profiles) AS profile_count,
+          (SELECT id FROM ai_image_provider_profiles WHERE is_default = 1 ORDER BY id ASC LIMIT 1) AS default_profile_id,
+          (SELECT COUNT(*) FROM ai_image_actions WHERE profile_id IS NULL) AS unbound_actions,
+          (SELECT COUNT(*) FROM ai_image_actions WHERE aspect_ratio IS NULL OR resolution IS NULL OR size IS NULL OR quality IS NULL) AS invalid_cols
+      `).first<{
+        action_count: number
+        profile_count: number
+        default_profile_id: number | null
+        unbound_actions: number
+        invalid_cols: number
+      }>()
+
+      if (probe) {
+        if ((probe.action_count ?? 0) === 0) {
+          await seedDefaultAiImageActions(db)
+        }
+        let defaultProfileId = probe.default_profile_id ?? null
+        if ((probe.profile_count ?? 0) > 0 && !defaultProfileId) {
+          defaultProfileId = await ensureDefaultImageProfileId(db)
+        }
+        if (defaultProfileId && ((probe.unbound_actions ?? 0) > 0 || (probe.action_count ?? 0) === 0)) {
+          await db.prepare(`
+            UPDATE ai_image_actions
+            SET profile_id = ?
+            WHERE profile_id IS NULL
+          `).bind(defaultProfileId).run()
+        }
+        ensuredAiImageConfigDbs.add(db)
+        return
+      }
+    } catch {
+      // Missing table or column on an unmigrated database: fall back to one-time full setup.
+    }
+
+    await runFullAiImageConfigSetup(db)
+    ensuredAiImageConfigDbs.add(db)
+  })().finally(() => {
+    ensuringAiImageConfigDbs.delete(db)
+  })
+
+  ensuringAiImageConfigDbs.set(db, task)
+  return task
 }
 
 export async function resolveAiImageProfileConfig(

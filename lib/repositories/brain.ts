@@ -57,20 +57,31 @@ export async function listBrainItems(
   const filter = kind === 'notes' ? 'archived = ?' : "status = 'archived'"
   const state = kind === 'notes' ? filter : archived ? filter : "status != 'archived'"
   const params: (string | number)[] = kind === 'notes' ? [archived ? 1 : 0] : []
-  const where = `${state} AND title LIKE ?`
-  params.push(`%${q.slice(0, 200)}%`)
-  const [{ results }, count] = await Promise.all([
+  const trimmedQ = q.trim().slice(0, 200)
+  let where = state
+  if (trimmedQ) {
+    const pattern = `%${trimmedQ}%`
+    const useSubstring = new TextEncoder().encode(pattern).length > 50
+    if (useSubstring) {
+      where = `${state} AND instr(lower(title), lower(?)) > 0`
+      params.push(trimmedQ)
+    } else {
+      where = `${state} AND title LIKE ?`
+      params.push(pattern)
+    }
+  }
+  const [listRes, countRes] = (await db.batch([
     db
       .prepare(
         `SELECT * FROM ${table} WHERE ${where} ORDER BY updated_at DESC, id LIMIT 30 OFFSET ?`,
       )
-      .bind(...params, (page - 1) * 30)
-      .all<BrainItem>(),
+      .bind(...params, (page - 1) * 30),
     db
       .prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`)
-      .bind(...params)
-      .first<{ n: number }>(),
-  ])
+      .bind(...params),
+  ])) as Array<{ results?: unknown[] }>
+  const results = (listRes.results || []) as BrainItem[]
+  const count = countRes.results?.[0] as { n?: number } | undefined
   return { items: results, total: count?.n ?? 0 }
 }
 export async function saveBrainItem(
@@ -174,8 +185,11 @@ export async function draftFromNote(db: Database, id: string) {
   return { kind: 'post', id: post.slug }
 }
 export async function searchBrain(db: Database, query: string) {
-  if (!query.trim()) return []
-  const term = `%${query.trim().slice(0, 200)}%`
+  const trimmed = query.trim().slice(0, 200)
+  if (!trimmed) return []
+  const pattern = `%${trimmed}%`
+  const useSubstring = new TextEncoder().encode(pattern).length > 50
+  const searchVal = useSubstring ? trimmed : pattern
   const sources = [
     {
       table: 'notes',
@@ -241,54 +255,66 @@ export async function searchBrain(db: Database, query: string) {
       id: 'artifact_key',
     },
   ]
-  // Separate bounded queries work within D1's compound-query limits.
-  const groups = await Promise.all(
-    sources.map(async (source) => {
-      const { results } = await db
+  // Separate bounded queries batched into a single D1 round-trip within D1's compound-query limits.
+  const batchResults = (await db.batch(
+    sources.map((source) => {
+      const matchClause = useSubstring
+        ? `instr(lower(${source.title}), lower(?)) > 0 OR instr(lower(COALESCE(${source.text}, '')), lower(?)) > 0`
+        : `${source.title} LIKE ? OR ${source.text} LIKE ?`
+      return db
         .prepare(
-          `SELECT ${source.id} AS id,${source.title} AS title,updated_at FROM ${source.table} WHERE ${source.filter} AND (${source.title} LIKE ? OR ${source.text} LIKE ?) ORDER BY updated_at DESC LIMIT 60`,
+          `SELECT ${source.id} AS id,${source.title} AS title,updated_at FROM ${source.table} WHERE ${source.filter} AND (${matchClause}) ORDER BY updated_at DESC LIMIT 60`,
         )
-        .bind(term, term)
-        .all<{ id: string | number; title: string; updated_at: number }>()
-      return results.map((row) => ({
-        title: row.title,
-        kind: source.kind,
-        updated_at: row.updated_at,
-        href:
-          source.kind === '文章'
-            ? `/editor?edit=${encodeURIComponent(String(row.id))}`
-            : `${source.path}?q=${encodeURIComponent(row.title)}#${encodeURIComponent(String(row.id))}`,
-      }))
+        .bind(searchVal, searchVal)
     }),
-  )
+  )) as Array<{ results?: unknown[] }>
+  const groups = sources.map((source, index) => {
+    const results = (batchResults[index]?.results || []) as Array<{
+      id: string | number
+      title: string
+      updated_at: number
+    }>
+    return results.map((row) => ({
+      title: row.title,
+      kind: source.kind,
+      updated_at: row.updated_at,
+      href:
+        source.kind === '文章'
+          ? `/editor?edit=${encodeURIComponent(String(row.id))}`
+          : `${source.path}?q=${encodeURIComponent(row.title)}#${encodeURIComponent(String(row.id))}`,
+    }))
+  })
   return groups
     .flat()
     .sort((a, b) => b.updated_at - a.updated_at)
     .slice(0, 60)
 }
 export async function getBrainOverview(db: Database) {
-  const [counts, drafts, projects, recent] = await Promise.all([
-    db
-      .prepare(
-        `SELECT (SELECT COUNT(*) FROM inbox_items WHERE status='inbox') AS inbox,
+  const [countsRes, draftsRes, projectsRes, recentRes] = (await db.batch([
+    db.prepare(
+      `SELECT (SELECT COUNT(*) FROM inbox_items WHERE status='inbox') AS inbox,
       (SELECT COUNT(*) FROM posts WHERE status='draft' AND deleted_at IS NULL) AS drafts,
       (SELECT COUNT(*) FROM projects WHERE status='active') AS projects,
       (SELECT COUNT(*) FROM notes WHERE archived=0) AS notes`,
-      )
-      .first<{ inbox: number; drafts: number; projects: number; notes: number }>(),
-    db
-      .prepare(
-        "SELECT slug,title,updated_at FROM posts WHERE deleted_at IS NULL AND (status='draft' OR id IN (SELECT post_id FROM post_working_copies)) ORDER BY updated_at DESC LIMIT 5",
-      )
-      .all<{ slug: string; title: string; updated_at: number }>(),
-    db
-      .prepare(
-        "SELECT id,title,next_action FROM projects WHERE status='active' ORDER BY updated_at DESC LIMIT 4",
-      )
-      .all<{ id: string; title: string; next_action: string }>(),
-    db
-      .prepare('SELECT id,title,status FROM inbox_items ORDER BY updated_at DESC LIMIT 4')
-      .all<{ id: string; title: string; status: string }>(),
-  ])
-  return { counts, drafts: drafts.results, projects: projects.results, recent: recent.results }
+    ),
+    db.prepare(
+      "SELECT slug,title,updated_at FROM posts WHERE deleted_at IS NULL AND (status='draft' OR id IN (SELECT post_id FROM post_working_copies)) ORDER BY updated_at DESC LIMIT 5",
+    ),
+    db.prepare(
+      "SELECT id,title,next_action FROM projects WHERE status='active' ORDER BY updated_at DESC LIMIT 4",
+    ),
+    db.prepare('SELECT id,title,status FROM inbox_items ORDER BY updated_at DESC LIMIT 4'),
+  ])) as Array<{ results?: unknown[] }>
+  const counts = (countsRes.results?.[0] ?? null) as {
+    inbox: number
+    drafts: number
+    projects: number
+    notes: number
+  } | null
+  return {
+    counts,
+    drafts: (draftsRes.results || []) as Array<{ slug: string; title: string; updated_at: number }>,
+    projects: (projectsRes.results || []) as Array<{ id: string; title: string; next_action: string }>,
+    recent: (recentRes.results || []) as Array<{ id: string; title: string; status: string }>,
+  }
 }

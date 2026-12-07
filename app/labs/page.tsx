@@ -40,7 +40,7 @@ export default async function LabsPage() {
         async () => {
           const [settings, toolRows] = await Promise.all([
             getStudioSettingsWithNav(db),
-            getTools(db),
+            getTools(db, { limit: 4 }),
           ])
           return {
             navLinks: settings.navLinks,

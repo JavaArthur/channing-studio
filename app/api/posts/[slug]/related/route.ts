@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getPostBySlug, isPubliclyAccessiblePost } from '@/lib/db'
+import { isPubliclyAccessiblePost } from '@/lib/db'
+import { getPostPublicMetaBySlug } from '@/lib/repositories/posts'
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
-import { getPublicContentCacheNamespace } from '@/lib/cache'
+import {
+  cachedPublicData,
+  DEFAULT_REVALIDATE_SECONDS,
+  postCacheTag,
+  PUBLIC_CACHE_TAGS,
+} from '@/lib/public-cache'
 import { getRelatedPosts, limitRelatedPosts } from '@/lib/related-content'
 
 export async function GET(
@@ -15,19 +21,21 @@ export async function GET(
       return NextResponse.json({ success: true, related: { strategy: 'fts', source: 'rules', results: [] } })
     }
 
-    const post = await getPostBySlug(env.DB, slug, getPublicContentCacheNamespace(env)).catch(() => null)
+    const db = env.DB
+    const rawLimit = Number(req.nextUrl.searchParams.get('limit') || 3)
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 6) : 3
+
+    const post = await getPostPublicMetaBySlug(db, slug).catch(() => null)
     if (!post || !isPubliclyAccessiblePost(post) || post.password) {
       return NextResponse.json({ error: '文章不存在' }, { status: 404 })
     }
 
-    const rawLimit = Number(req.nextUrl.searchParams.get('limit') || 3)
-    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 6) : 3
-    const related = await getRelatedPosts(env.DB, env, post, limit)
-
-    return NextResponse.json(
-      {
-        success: true,
-        related: {
+    const payload = await cachedPublicData(
+      ['related-posts', slug, String(limit)],
+      [PUBLIC_CACHE_TAGS.posts, postCacheTag(slug)],
+      async () => {
+        const related = await getRelatedPosts(db, env, post, limit)
+        return {
           strategy: related.strategy,
           source: related.source,
           results: limitRelatedPosts(related.results, slug, limit).map((item) => ({
@@ -37,7 +45,15 @@ export async function GET(
             category: item.category,
             published_at: item.published_at,
           })),
-        },
+        }
+      },
+      DEFAULT_REVALIDATE_SECONDS,
+    )
+
+    return NextResponse.json(
+      {
+        success: true,
+        related: payload,
       },
       {
         headers: {

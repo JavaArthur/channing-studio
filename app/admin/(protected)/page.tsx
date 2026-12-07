@@ -17,15 +17,9 @@ import {
   Wrench,
 } from 'lucide-react'
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
-import { getAdminPostPage } from '@/lib/repositories/admin-posts'
-import { searchLibrary } from '@/lib/repositories/library'
-import { listPortfolioProjects } from '@/lib/repositories/portfolio'
-import { getTools } from '@/lib/repositories/tools'
-import { getPrompts } from '@/lib/repositories/prompts'
-import { listXDrafts } from '@/lib/repositories/x-drafts'
+import { getAdminDashboardData } from '@/lib/repositories/admin-dashboard'
 import { libraryLabels } from '@/lib/library/types'
 import { DEFAULT_STUDIO_CONTENT } from '@/lib/studio-content'
-import { getStudioContent } from '@/lib/studio-settings'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: '总控台 · 晨启私人工作台' }
@@ -67,49 +61,28 @@ export default async function WorkbenchCommandPage() {
   const db = env?.DB
   const dbReady = Boolean(db)
 
-  const [
-    postPage,
-    libraryRecent,
-    decisionResult,
-    portfolioProjects,
-    tools,
-    prompts,
-    xDrafts,
-    studioContent,
-  ] = db
-    ? await Promise.all([
-        getAdminPostPage(db, { page: 1 }).catch(() => null),
-        searchLibrary(db, { limit: 6, sort: 'updated' }).catch(() => null),
-        searchLibrary(db, { decisions: true, limit: 3, sort: 'updated' }).catch(() => null),
-        listPortfolioProjects(db).catch(() => null),
-        getTools(db, { includeHidden: true }).catch(() => null),
-        getPrompts(db, { includeHidden: true }).catch(() => null),
-        listXDrafts(db, { account_id: 'all', status: 'pending', limit: 1 }).catch(() => null),
-        getStudioContent(db).catch(() => DEFAULT_STUDIO_CONTENT),
-      ])
-    : [null, null, null, null, null, null, null, DEFAULT_STUDIO_CONTENT]
+  const dashboard = db ? await getAdminDashboardData(db).catch(() => null) : null
 
-  const publishedPosts = postPage?.stats?.published ?? 0
-  const draftPosts = postPage?.stats?.draft ?? 0
-  const privatePosts = (postPage?.stats?.encrypted ?? 0) + (postPage?.stats?.unlisted ?? 0)
-  const recentPosts = (postPage?.posts ?? []).filter((post) => !post.deleted_at).slice(0, 5)
+  const publishedPosts = dashboard?.publishedPosts ?? 0
+  const draftPosts = dashboard?.draftPosts ?? 0
+  const privatePosts = dashboard?.privatePosts ?? 0
+  const recentPosts = dashboard?.recentPosts ?? []
 
-  const libraryTotal = libraryRecent?.total ?? 0
-  const libraryItems = libraryRecent?.items ?? []
-  const pendingDecisions = decisionResult?.total ?? 0
-  const decisionItems = decisionResult?.items ?? []
+  const libraryTotal = dashboard?.libraryTotal ?? 0
+  const libraryItems = dashboard?.libraryItems ?? []
+  const pendingDecisions = dashboard?.pendingDecisions ?? 0
+  const decisionItems = dashboard?.decisionItems ?? []
 
-  const portfolioList = portfolioProjects ?? []
-  const portfolioTotal = portfolioList.length
-  const portfolioActive = portfolioList.filter((project) => project.status === 'active').length
-  const portfolioPublished = portfolioList.filter((project) => Boolean(project.published)).length
+  const portfolioTotal = dashboard?.portfolioTotal ?? 0
+  const portfolioActive = dashboard?.portfolioActive ?? 0
+  const portfolioPublished = dashboard?.portfolioPublished ?? 0
 
-  const toolsCount = tools?.length ?? 0
-  const promptsCount = prompts?.length ?? 0
+  const toolsCount = dashboard?.toolsCount ?? 0
+  const promptsCount = dashboard?.promptsCount ?? 0
   const arsenalTotal = toolsCount + promptsCount
-  const pendingXDrafts = xDrafts?.total ?? 0
+  const pendingXDrafts = dashboard?.pendingXDrafts ?? 0
 
-  const homeModules = studioContent?.homeModules ?? DEFAULT_STUDIO_CONTENT.homeModules
+  const homeModules = dashboard?.homeModules ?? DEFAULT_STUDIO_CONTENT.homeModules
   const projectionModules = [
     { key: 'featuredEssay', label: '精选长文', active: homeModules.featuredEssay },
     { key: 'writing', label: `文章流 (${homeModules.writingLimit})`, active: homeModules.writing },
@@ -474,13 +447,13 @@ export default async function WorkbenchCommandPage() {
                   const statusTone =
                     post.status === 'draft'
                       ? 'warning'
-                      : post.password || post.is_hidden
+                      : post.has_password || post.is_hidden
                         ? 'muted'
                         : 'healthy'
                   const statusLabel =
                     post.status === 'draft'
                       ? '草稿'
-                      : post.password
+                      : post.has_password
                         ? '加密'
                         : post.is_hidden
                           ? '隐藏'

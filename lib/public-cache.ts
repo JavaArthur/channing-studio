@@ -9,9 +9,16 @@ export const PUBLIC_CACHE_TAGS = {
   nav: 'public:nav',
 } as const
 
-export type PublicCacheTag = (typeof PUBLIC_CACHE_TAGS)[keyof typeof PUBLIC_CACHE_TAGS]
+export type PublicCacheTag =
+  | (typeof PUBLIC_CACHE_TAGS)[keyof typeof PUBLIC_CACHE_TAGS]
+  | `public:post:${string}`
 
-const DEFAULT_REVALIDATE_SECONDS = 60
+export function postCacheTag(slug: string): `public:post:${string}` {
+  return `public:post:${slug}`
+}
+
+export const DEFAULT_REVALIDATE_SECONDS = 300
+export const LONG_REVALIDATE_SECONDS = 600
 
 function isNextCacheUnavailableError(error: unknown): boolean {
   if (!(error instanceof Error)) return false

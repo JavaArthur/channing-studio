@@ -267,9 +267,28 @@ function scoreCandidate(candidate: PostWithTags, current: PostWithTags, currentT
 }
 
 async function getRuleBasedRelatedPosts(db: D1Database, current: PostWithTags, limit: number): Promise<PostWithTags[]> {
-  const query = buildRelatedQuery(current)
-  const [fromSearch, recentResult] = await Promise.all([
-    query ? searchPosts(db, query, Math.max(limit * 4, 12)) : Promise.resolve([]),
+  const recentLimit = Math.max(limit * 12, 48)
+  const statements: D1PreparedStatement[] = []
+
+  if (current.category) {
+    statements.push(
+      db
+        .prepare(
+          `SELECT ${RELATED_POST_COLUMNS} FROM posts
+           WHERE category = ?
+             AND slug != ?
+             AND status = 'published'
+             AND password IS NULL
+             AND is_hidden = 0
+             AND deleted_at IS NULL
+           ORDER BY is_pinned DESC, published_at DESC
+           LIMIT ?`,
+        )
+        .bind(current.category, current.slug, Math.max(limit * 6, 24)),
+    )
+  }
+
+  statements.push(
     db
       .prepare(
         `SELECT ${RELATED_POST_COLUMNS} FROM posts
@@ -279,16 +298,24 @@ async function getRuleBasedRelatedPosts(db: D1Database, current: PostWithTags, l
            AND is_hidden = 0
            AND deleted_at IS NULL
          ORDER BY published_at DESC
-         LIMIT ?`
+         LIMIT ?`,
       )
-      .bind(current.slug, Math.max(limit * 12, 48))
-      .all<Post>(),
-  ])
+      .bind(current.slug, recentLimit),
+  )
+
+  const batchResults = (await db.batch(statements)) as Array<{ results?: unknown[] }>
+  const candidates: Post[] = []
+  for (const res of batchResults) {
+    if (Array.isArray(res.results)) {
+      candidates.push(...(res.results as unknown as Post[]))
+    }
+  }
 
   const merged = new Map<string, PostWithTags>()
-  for (const post of [...fromSearch, ...recentResult.results.map(mapPost)]) {
+  for (const raw of candidates) {
+    const post = mapPost(raw)
     if (post.slug === current.slug) continue
-    merged.set(post.slug, post)
+    if (!merged.has(post.slug)) merged.set(post.slug, post)
   }
 
   const currentTokens = buildTokenSet(current)
@@ -361,10 +388,15 @@ export async function getRelatedPosts(
     }
   }
 
+  const fallbackQuery = buildRelatedQuery(post) || post.title
+  if (!fallbackQuery) {
+    return { strategy: 'fts', source: 'rules', results: [] }
+  }
+
   return {
     strategy: 'fts',
     source: 'fts',
-    results: (await searchPosts(db, buildRelatedQuery(post) || post.title, limit + 1))
+    results: (await searchPosts(db, fallbackQuery, limit + 1))
       .filter((candidate) => candidate.slug !== post.slug)
       .slice(0, limit),
   }

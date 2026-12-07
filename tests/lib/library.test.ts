@@ -32,7 +32,7 @@ describe('Studio library', () => {
     expect((await listXDrafts(db, {})).total).toBe(2)
   })
   it('keeps article metadata, unavailable sources and explicit decisions distinct from normal captures', async () => {
-    const { item } = await captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'article', title: 'Unreadable', source_url: 'https://example.com/article', source_status: 'unavailable' })
+    const { item } = await captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'article', title: 'Unreadable', source_url: 'https://example.com/article', source_status: 'unavailable', saved_reason: '原文暂时无法自动抓取，保留链接待后续手动核实' })
     expect(item).toMatchObject({ content_type: 'article', source_status: 'unavailable', content: '', decision_question: '' })
     expect((await searchLibrary(db, { decisions: true })).total).toBe(0)
     await updateLibraryItem(db, item.kind, item.id, item.revision, { decision_question: 'Which approach?' })
@@ -42,7 +42,7 @@ describe('Studio library', () => {
   it('associates mixed content with collections without copying and preserves existing project links', async () => {
     const collection = await saveBrainItem(db, 'projects', { title: 'Video' })
     const tool = await captureLibraryItem(db, { ...toolInput(), collection_ids: [collection] })
-    const inspiration = await captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'inspiration', title: 'Idea', content: 'idea' })
+    const inspiration = await captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'inspiration', title: 'Idea', content: 'A concrete video workflow inspiration idea' })
     const before = (await listCollections(db))[0]
     await linkLibraryCollection(db, collection, inspiration.item.kind, inspiration.item.id, before.revision)
     expect((await listCollections(db))[0].revision).toBeGreaterThan(before.revision)
@@ -107,7 +107,7 @@ it('keeps reviewed public snapshots stable and creates external article drafts a
   await updateLibraryItem(db, 'tool', item.id, published.revision, { content: 'private new information', title: 'Private title' })
   const row = sqlite.prepare('SELECT published_payload FROM tools').get()
   expect(JSON.parse(row?.published_payload as string)).toMatchObject({ name: 'Public title', description: 'Public summary' })
-  const note = (await captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'article', title: 'External article', source_url: 'https://example.com/article', summary: 'Key finding', content: '- My notes' })).item
+  const note = (await captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'article', title: 'External article', source_url: 'https://example.com/article', summary: 'Key finding', content: '- My notes', saved_reason: '外链文章摘录，后续计划整理成剪报草稿发布' })).item
   const draft = await draftFromLibrary(db, note.kind, note.id, note.revision)
   expect(draft.href).toContain('/editor?edit=')
   expect(sqlite.prepare('SELECT kind,status,source_url FROM posts').get()).toMatchObject({ kind: 'clipping', status: 'draft', source_url: 'https://example.com/article' })
@@ -145,8 +145,8 @@ it('publishes only reviewed prompt fields, without private topics or an unreview
 })
 
 it('sorts paginated content and edits/restores collections with revision checks', async () => {
-  const first = await captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'note', title: 'Zulu', content: 'one' })
-  await captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'note', title: 'Alpha', content: 'two' })
+  const first = await captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'note', title: 'Zulu', content: 'First engineering reference note with enough context for title sorting' })
+  await captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'note', title: 'Alpha', content: 'Second engineering reference note with enough context for title sorting' })
   expect((await searchLibrary(db, { sort: 'title', limit: 1 })).items[0].title).toBe('Alpha')
   expect((await searchLibrary(db, { sort: 'title', limit: 1, page: 2 })).items[0].id).toBe(first.item.id)
   const id = await saveBrainItem(db, 'projects', { title: 'Before' })

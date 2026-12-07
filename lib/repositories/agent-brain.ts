@@ -1,6 +1,23 @@
 import { BrainApiError, type listQuery } from '@/lib/agent-brain/validation'
+import {
+  canonicalizeSourceUrl,
+  computeContentFingerprint,
+  evaluateLibraryQuality,
+  normalizeTitleForDedupe,
+  type QualityEvaluation,
+} from '@/lib/library/quality'
+import {
+  findActiveLibraryDuplicate,
+  getQualityGateConfig,
+  QualityGateError,
+  updateLibraryQualityMetadata,
+} from '@/lib/library/quality-config'
 import type { BrainKind } from './brain'
 import type { Database } from './schema'
+
+export interface CreateAgentBrainOptions {
+  bypassQualityGate?: boolean
+}
 
 const tables = { inbox: 'inbox_items', notes: 'notes', projects: 'projects' } as const
 const common = 'id,title,revision,created_at,updated_at'
@@ -46,11 +63,65 @@ async function hash(value: string) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))))
     .map(byte => byte.toString(16).padStart(2, '0')).join('')
 }
-export async function createAgentBrainItem(db: Database, kind: BrainKind, key: string, fields: Fields) {
+export async function createAgentBrainItem(
+  db: Database,
+  kind: BrainKind,
+  key: string,
+  fields: Fields,
+  options?: CreateAgentBrainOptions,
+) {
   const keyHash = await hash(`${kind}:${key}`)
   const id = `agent-${keyHash}`
   const keys = kind === 'projects' ? ['title', 'description', 'next_action', 'status'] : ['title', 'content', 'source_url']
   const requestHash = await hash(JSON.stringify(keys.map(k => fields[k])))
+
+  // Check idempotent receipt before running quality/dedupe checks so retries stay deterministic.
+  const existingReceipt = await db
+    .prepare('SELECT request_hash FROM agent_brain_creates WHERE key_hash=?')
+    .bind(keyHash)
+    .first<{ request_hash: string }>()
+  if (existingReceipt) {
+    if (existingReceipt.request_hash !== requestHash) {
+      throw new BrainApiError(409, 'Idempotency-Key was already used with a different body')
+    }
+    return { item: await getAgentBrainItem(db, kind, id), replayed: true }
+  }
+
+  let evaluation: QualityEvaluation | null = null
+  if (kind === 'notes' || kind === 'inbox') {
+    const config = await getQualityGateConfig(db)
+    const title = String(fields.title ?? '')
+    const content = String(fields.content ?? '')
+    const sourceUrl = typeof fields.source_url === 'string' ? fields.source_url : null
+    const canonical = canonicalizeSourceUrl(sourceUrl)
+    const normalizedTitle = normalizeTitleForDedupe(title)
+    const fingerprint = computeContentFingerprint(title, content)
+    const duplicateMatch =
+      config.enabled && config.dedupeAllKinds && !options?.bypassQualityGate
+        ? await findActiveLibraryDuplicate(db, {
+            canonicalSource: canonical,
+            normalizedTitle,
+            contentFingerprint: fingerprint,
+          })
+        : null
+
+    evaluation = evaluateLibraryQuality(
+      {
+        type: kind === 'notes' ? 'note' : 'inbox',
+        title,
+        content,
+        sourceUrl,
+        submittedBy: 'agent',
+        bypassQualityGate: options?.bypassQualityGate,
+        duplicateMatch,
+      },
+      config,
+    )
+    if (evaluation.decision === 'reject') {
+      throw new QualityGateError(evaluation)
+    }
+  }
+
   const results = await db.batch([
     db.prepare(`INSERT INTO ${tables[kind]} (id,${keys.join(',')}) SELECT ${['?', ...keys.map(() => '?')].join(',')}
       WHERE NOT EXISTS (SELECT 1 FROM agent_brain_creates WHERE key_hash=?)`)
@@ -62,7 +133,39 @@ export async function createAgentBrainItem(db: Database, kind: BrainKind, key: s
   const receipt = await db.prepare('SELECT request_hash FROM agent_brain_creates WHERE key_hash=?')
     .bind(keyHash).first<{ request_hash: string }>()
   if (receipt?.request_hash !== requestHash) throw new BrainApiError(409, 'Idempotency-Key was already used with a different body')
-  return { item: await getAgentBrainItem(db, kind, id), replayed: results[0].meta?.changes === 0 }
+  const replayed = results[0].meta?.changes === 0
+
+  if (!replayed && evaluation && (kind === 'notes' || kind === 'inbox')) {
+    await updateLibraryQualityMetadata(db, kind === 'notes' ? 'note' : 'inbox', id, {
+      archived: evaluation.decision === 'quarantine',
+      qualityStatus:
+        evaluation.decision === 'quarantine'
+          ? 'quarantined'
+          : options?.bypassQualityGate
+            ? 'whitelisted'
+            : 'pass',
+      qualityScore: evaluation.score,
+      qualityReasons: evaluation.reasons,
+      contentFingerprint: evaluation.content_fingerprint,
+      canonicalSource: evaluation.canonical_source,
+      submittedBy: 'agent',
+    })
+  }
+
+  return {
+    item: await getAgentBrainItem(db, kind, id),
+    replayed,
+    ...(evaluation
+      ? {
+          quarantined: evaluation.decision === 'quarantine',
+          quality: {
+            decision: evaluation.decision,
+            score: evaluation.score,
+            reasons: evaluation.reasons,
+          },
+        }
+      : {}),
+  }
 }
 export async function patchAgentBrainItem(db: Database, kind: BrainKind, id: string, revision: number, fields: Fields) {
   checkRevision(await getAgentBrainItem(db, kind, id), revision)

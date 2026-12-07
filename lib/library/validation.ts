@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { BrainApiError } from '@/lib/agent-brain/validation'
 import { libraryKinds } from './types'
+import { canonicalizeSourceUrl } from './quality'
 const sourceUrl = z
   .string()
   .trim()
@@ -28,6 +29,7 @@ export const captureSchema = z
     collection_ids: z.array(z.string().min(1).max(180)).max(10).default([]),
     source_status: z.enum(['unknown', 'available', 'unavailable']).default('unknown'),
     decision_question: z.string().max(1000).default(''),
+    bypass_quality_gate: z.boolean().optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -52,6 +54,8 @@ export const librarySearchSchema = z
     favorite: z.boolean().optional(),
     decisions: z.boolean().optional(),
     archived: z.boolean().optional(),
+    quality: z.enum(['all', 'clean', 'flagged', 'quarantined']).optional(),
+    submitted_by: z.enum(['agent', 'manual', 'unknown']).optional(),
     page: z.number().int().min(1).max(10000).optional(),
     limit: z.number().int().min(1).max(50).optional(),
   })
@@ -74,6 +78,73 @@ export const libraryChangesSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, '没有需要保存的更改')
+
+export const qualityGateConfigPatchSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    agentMode: z.enum(['strict', 'quarantine_only']).optional(),
+    manualMode: z.enum(['warn', 'strict']).optional(),
+    minChars: z
+      .object({
+        note: z.number().int().min(0).max(500).optional(),
+        article: z.number().int().min(0).max(1000).optional(),
+        prompt: z.number().int().min(0).max(500).optional(),
+        tool: z.number().int().min(0).max(200).optional(),
+        inbox: z.number().int().min(0).max(500).optional(),
+        artifact: z.number().int().min(0).max(500).optional(),
+        inspiration: z.number().int().min(0).max(500).optional(),
+      })
+      .strict()
+      .optional(),
+    blockBotRoutineLogs: z.boolean().optional(),
+    quarantineAggregatorDumps: z.boolean().optional(),
+    quarantineEphemeralTodos: z.boolean().optional(),
+    dedupeAllKinds: z.boolean().optional(),
+    blockPlaceholderDomains: z.boolean().optional(),
+    allowlistTopics: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
+    allowlistTitlePrefixes: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+    allowlistDomains: z.array(z.string().trim().min(1).max(120)).max(100).optional(),
+    blockTitlePatterns: z.array(z.string().trim().min(1).max(160)).max(50).optional(),
+    whitelistedItems: z.array(z.string().trim().min(3).max(240)).max(2000).optional(),
+  })
+  .strict()
+
+export const hygieneItemTargetSchema = z
+  .object({
+    kind: z.enum(['note', 'inbox', 'tool', 'prompt', 'artifact']),
+    id: z.string().min(1).max(200),
+  })
+  .strict()
+
+export const hygieneActionSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('archive'),
+      items: z.array(hygieneItemTargetSchema).min(1).max(100),
+      include_protected: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('whitelist'),
+      items: z.array(hygieneItemTargetSchema).min(1).max(100),
+      restore: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('restore'),
+      items: z.array(hygieneItemTargetSchema).min(1).max(100),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('update_config'),
+      config: qualityGateConfigPatchSchema,
+    })
+    .strict(),
+])
+
 export function parseLibrary<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
   const result = schema.safeParse(value)
   if (!result.success) throw new BrainApiError(400, result.error.issues[0]?.message || '无效参数')
@@ -81,10 +152,5 @@ export function parseLibrary<T extends z.ZodType>(schema: T, value: unknown): z.
 }
 export function canonicalSource(value?: string | null) {
   if (!value) return null
-  const u = new URL(value)
-  u.hash = ''
-  for (const key of [...u.searchParams.keys()])
-    if (/^utm_|^(fbclid|gclid)$/i.test(key)) u.searchParams.delete(key)
-  u.searchParams.sort()
-  return u.toString()
+  return canonicalizeSourceUrl(value)
 }

@@ -87,24 +87,49 @@ export function mapPromptRow(row: PromptRow): Prompt {
   return { ...row, tags: parsePromptTags(row.tags) }
 }
 
+const ADMIN_PROMPT_COLUMNS =
+  'id, title, description, prompt, category, tags, source_url, is_pinned, is_hidden, sort_order, created_at, updated_at'
+
 export async function getPrompts(
   db: Database,
   options: { includeHidden?: boolean; category?: string; tag?: string; limit?: number } = {},
 ): Promise<Prompt[]> {
   await ensureSchema(db)
-  const where = options.includeHidden ? '' : 'WHERE is_hidden = 0 AND published_payload IS NOT NULL'
-  const { results } = await db
-    .prepare(
-      `SELECT ${options.includeHidden ? '*' : publicResourceColumns('prompts')}
-       FROM prompts ${where}
-       ORDER BY is_pinned DESC, sort_order ASC, updated_at DESC`,
+  const conditions: string[] = []
+  const binds: unknown[] = []
+
+  if (!options.includeHidden) {
+    conditions.push('is_hidden = 0 AND published_payload IS NOT NULL')
+  }
+  if (options.category) {
+    conditions.push(
+      options.includeHidden
+        ? 'category = ?'
+        : "json_extract(published_payload, '$.category') = ?",
     )
-    .all<PromptRow>()
+    binds.push(options.category)
+  }
+
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+  const sqlLimit = !options.tag && typeof options.limit === 'number' && options.limit > 0
+    ? Math.min(Math.trunc(options.limit), 100)
+    : undefined
+  if (sqlLimit !== undefined) {
+    binds.push(sqlLimit)
+  }
+
+  const stmt = db.prepare(
+    `SELECT ${options.includeHidden ? ADMIN_PROMPT_COLUMNS : publicResourceColumns('prompts')}
+     FROM prompts ${where}
+     ORDER BY is_pinned DESC, sort_order ASC, updated_at DESC${sqlLimit !== undefined ? ' LIMIT ?' : ''}`,
+  )
+  const { results } = await (binds.length > 0 ? stmt.bind(...binds) : stmt).all<PromptRow>()
 
   let prompts = results.map(mapPromptRow)
-  if (options.category) prompts = prompts.filter((prompt) => prompt.category === options.category)
   if (options.tag) prompts = prompts.filter((prompt) => prompt.tags.includes(options.tag!))
-  return typeof options.limit === 'number' && options.limit > 0 ? prompts.slice(0, Math.min(options.limit, 100)) : prompts
+  return typeof options.limit === 'number' && options.limit > 0
+    ? prompts.slice(0, Math.min(Math.trunc(options.limit), 100))
+    : prompts
 }
 
 export async function createPrompt(db: Database, data: PromptInput): Promise<number> {

@@ -18,18 +18,25 @@ export async function GET(req: NextRequest) {
 
     const result = await searchPostsWithStrategy(env.DB, env, query.trim(), { limit: 50 })
 
-    return NextResponse.json({
-      strategy: result.strategy,
-      source: result.source,
-      results: result.results.map((p) => ({
-        slug: p.slug,
-        title: p.title,
-        description: p.description,
-        category: p.category,
-        published_at: p.published_at,
-        password: !!p.password,
-      })),
-    })
+    return NextResponse.json(
+      {
+        strategy: result.strategy,
+        source: result.source,
+        results: result.results.map((p) => ({
+          slug: p.slug,
+          title: p.title,
+          description: p.description,
+          category: p.category,
+          published_at: p.published_at,
+          password: !!p.password,
+        })),
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      },
+    )
   } catch (error) {
     console.error('Search error:', error)
     return NextResponse.json({ results: [] })

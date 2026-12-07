@@ -15,19 +15,48 @@ import {
   polishPrompt,
   type XAccountId,
 } from '@/lib/x-drafts/accounts'
-import { countXChars, isHttpUrl, SOURCE_TYPES, X_CHAR_LIMIT } from '@/lib/x-drafts/text'
+import { isHttpUrl } from '@/lib/url'
+
+const X_CHAR_LIMIT = 280
+const SOURCE_TYPES = {
+  aihot: 'AIHOT',
+  hot_post: '热帖',
+  blog_repurpose: '博客一鱼多吃',
+  other: '其他',
+} as const
 
 type Status = keyof typeof OPERATION_STATUSES
 
+const RECEIVED_AT_FORMATTER = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
 function receivedAt(time: number) {
-  return new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(time * 1000)
+  return RECEIVED_AT_FORMATTER.format(time * 1000)
+}
+
+function estimateWeightedXChars(text: string): number {
+  let weight = 0
+  for (const ch of text) {
+    weight += (ch.codePointAt(0) ?? 0) > 0x10ff ? 2 : 1
+  }
+  return weight
+}
+
+let twitterParserPromise: Promise<(text: string) => number> | null = null
+function loadTwitterCharCounter(): Promise<(text: string) => number> {
+  if (!twitterParserPromise) {
+    twitterParserPromise = import('twitter-text').then((mod) => {
+      const twitter = mod.default ?? mod
+      return (value: string) => twitter.parseTweet(value).weightedLength
+    })
+  }
+  return twitterParserPromise
 }
 
 function sourceLabel(type: string) {
@@ -53,11 +82,27 @@ function DraftEditor({ draft, backHref }: { draft: XDraft; backHref: string }) {
   const [preview, setPreview] = useState('')
   const [polishing, setPolishing] = useState(false)
   const controller = useRef<AbortController | null>(null)
+  const [charCounter, setCharCounter] = useState<((value: string) => number) | null>(null)
 
   useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => {
+    let active = true
+    void loadTwitterCharCounter()
+      .then((fn) => {
+        if (active) setCharCounter(() => fn)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const dirty = text !== (current.edited_content ?? current.content)
-  const count = countXChars(text)
+  const count = charCounter
+    ? charCounter(text)
+    : !dirty && typeof current.char_count === 'number'
+      ? current.char_count
+      : estimateWeightedXChars(text)
   const valid = !!text.trim() && text.length <= 10000
 
   async function save(status?: Status, context?: SaveContext): Promise<boolean> {

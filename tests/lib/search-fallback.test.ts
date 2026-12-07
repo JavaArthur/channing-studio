@@ -81,7 +81,7 @@ describe('D1 search fallback without FTS', () => {
     expect(result.results.map(item => item.slug)).toEqual(['related'])
   })
 
-  it('omits content/html columns and caches missing posts_fts across searches', async () => {
+  it('omits content/html columns, skips posts_fts by default, and caches missing posts_fts when explicitly enabled', async () => {
     resetSearchFtsAvailabilityCache()
     insertPost('lightweight-1', 'Agent 缓存优化', '超长正文内容'.repeat(200))
     insertPost('lightweight-2', 'Agent 检索优化', '超长正文内容'.repeat(200))
@@ -91,18 +91,30 @@ describe('D1 search fallback without FTS', () => {
     expect(first).toHaveLength(2)
     expect(first[0].content).toBe('')
     expect(first[0].html).toBe('')
-    // First search tries posts_fts once, then falls back to LIKE
-    expect(prepare).toHaveBeenCalledTimes(2)
+    // By default posts_fts is skipped so cold start makes only 1 D1 query
+    expect(prepare).toHaveBeenCalledTimes(1)
     for (const [sql] of prepare.mock.calls) {
       expect(sql).not.toMatch(/SELECT\s+\*/i)
       expect(sql).not.toContain('posts.*')
     }
 
-    prepare.mockClear()
-    const second = await searchPosts(db, '缓存')
-    expect(second.map((post) => post.slug)).toEqual(['lightweight-1'])
-    // Subsequent searches skip the failed posts_fts round-trip
-    expect(prepare).toHaveBeenCalledTimes(1)
+    // When ENABLE_FTS_SEARCH=true, probes posts_fts once then caches unavailability
+    vi.stubEnv('ENABLE_FTS_SEARCH', 'true')
+    try {
+      resetSearchFtsAvailabilityCache()
+      prepare.mockClear()
+      const ftsFallback = await searchPosts(db, 'Agent')
+      expect(ftsFallback).toHaveLength(2)
+      expect(prepare).toHaveBeenCalledTimes(2)
+
+      prepare.mockClear()
+      const second = await searchPosts(db, '缓存')
+      expect(second.map((post) => post.slug)).toEqual(['lightweight-1'])
+      expect(prepare).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllEnvs()
+      resetSearchFtsAvailabilityCache()
+    }
 
     prepare.mockClear()
     const post = await getPostBySlug(db, 'lightweight-1')

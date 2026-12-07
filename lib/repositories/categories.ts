@@ -56,7 +56,11 @@ export async function updateCategory(db: Database, oldSlug: string, name: string
     .first<Pick<CategoryRow, 'name'>>()
 
   if (cat) {
-    await db.prepare('UPDATE posts SET category = ? WHERE category = ?').bind(name, cat.name).run()
+    await db.batch([
+      db.prepare('UPDATE posts SET category = ? WHERE category = ?').bind(name, cat.name),
+      db.prepare('UPDATE categories SET name = ?, slug = ? WHERE slug = ?').bind(name, newSlug, oldSlug),
+    ])
+    return
   }
 
   await db.prepare('UPDATE categories SET name = ?, slug = ? WHERE slug = ?').bind(name, newSlug, oldSlug).run()

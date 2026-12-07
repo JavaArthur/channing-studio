@@ -12,6 +12,7 @@ import {
 import {
   clampMaxTokens,
   clampTemperature,
+  decryptApiKey,
   isWorkersAiBaseUrl,
   normalizeBaseUrl,
   resolveAiConfigSecret,
@@ -585,24 +586,141 @@ export async function generatePostCover(
   return { generator, image }
 }
 
+interface AvailabilityTextProfileRow {
+  id: number
+  provider: string
+  base_url: string
+  model: string
+  api_key_encrypted: string
+  is_default: number
+  updated_at: number
+}
+
+interface AvailabilityImageProfileRow {
+  id: number
+  base_url: string
+  model: string
+  api_key_encrypted: string
+  is_default: number
+}
+
+interface AvailabilityGeneratorRow {
+  target_key: AiPostGeneratorTarget
+  provider_mode: string
+  text_profile_id: number | null
+  image_profile_id: number | null
+}
+
 /** Resolve configuration only: never sends a prompt or invokes a model. */
 export async function getPostGeneratorAvailability(db: D1Database, env: Partial<CloudflareEnv>) {
-  const rows = await listAiPostGenerators(db, env)
-  const result: Record<string, boolean> = {}
-  for (const generator of rows) {
-    try {
-      if (generator.target_key !== 'cover') await resolveTextRuntime(generator, env, db)
-      else if (generator.provider_mode === 'workers_ai') {
-        if (!(env.WORKERS_AI && readFlag(env.ENABLE_WORKERS_AI))) {
-          const secret = resolveAiConfigSecret(env as Record<string, unknown>)
-          if (!await resolveWorkersAiProfile(db, secret)) throw new Error('unconfigured')
+  await ensureAiPostGeneratorInfrastructure(db, env)
+
+  const [generatorsResult, textProfilesResult, imageProfilesResult] = (await db.batch([
+    db.prepare(`
+      SELECT target_key, provider_mode, text_profile_id, image_profile_id
+      FROM ai_post_generators
+      ORDER BY CASE target_key
+        WHEN 'summary' THEN 1
+        WHEN 'tags' THEN 2
+        WHEN 'slug' THEN 3
+        WHEN 'cover' THEN 4
+        ELSE 99
+      END ASC
+    `),
+    db.prepare(`
+      SELECT id, provider, base_url, model, api_key_encrypted, is_default, updated_at
+      FROM ai_provider_profiles
+      ORDER BY is_default DESC, id ASC
+    `),
+    db.prepare(`
+      SELECT id, base_url, model, api_key_encrypted, is_default
+      FROM ai_image_provider_profiles
+      ORDER BY is_default DESC, id ASC
+    `),
+  ])) as Array<{ results?: unknown[] }>
+
+  const generators = (generatorsResult.results || []) as unknown as AvailabilityGeneratorRow[]
+  const textProfiles = (textProfilesResult.results || []) as unknown as AvailabilityTextProfileRow[]
+  const imageProfiles = (imageProfilesResult.results || []) as unknown as AvailabilityImageProfileRow[]
+
+  const aiEnv = getAiRuntimeEnv(env)
+  const hasWorkersAiBinding = Boolean(env.WORKERS_AI && readFlag(aiEnv.ENABLE_WORKERS_AI))
+  const hasCoverWorkersAiBinding = Boolean(env.WORKERS_AI && readFlag(env.ENABLE_WORKERS_AI))
+
+  let secret = ''
+  try {
+    secret = resolveAiConfigSecret(env as Record<string, unknown>)
+  } catch {
+    secret = ''
+  }
+
+  const decryptedTextMap = new Map<number, boolean>()
+  const decryptedImageMap = new Map<number, boolean>()
+
+  if (secret) {
+    await Promise.all([
+      ...textProfiles.map(async (profile) => {
+        if (!profile.base_url || !profile.model || !profile.api_key_encrypted) {
+          decryptedTextMap.set(profile.id, false)
+          return
         }
-      } else {
-        const secret = resolveAiConfigSecret(env as Record<string, unknown>)
-        if (!await resolveAiImageProfileConfig(db, secret, generator.image_profile_id ?? undefined)) throw new Error('unconfigured')
+        const key = await decryptApiKey(profile.api_key_encrypted, secret)
+        decryptedTextMap.set(profile.id, Boolean(key))
+      }),
+      ...imageProfiles.map(async (profile) => {
+        if (!profile.base_url || !profile.model || !profile.api_key_encrypted) {
+          decryptedImageMap.set(profile.id, false)
+          return
+        }
+        const key = await decryptApiKey(profile.api_key_encrypted, secret)
+        decryptedImageMap.set(profile.id, Boolean(key))
+      }),
+    ])
+  }
+
+  const textById = new Map(textProfiles.map((profile) => [profile.id, profile]))
+  const imageById = new Map(imageProfiles.map((profile) => [profile.id, profile]))
+  const defaultTextProfile = textProfiles[0] ?? null
+  const defaultImageProfile = imageProfiles[0] ?? null
+  const fallbackWorkersProfile = [...textProfiles]
+    .filter((profile) => profile.provider === 'workers_ai' || isWorkersAiBaseUrl(profile.base_url))
+    .sort((a, b) => (b.is_default - a.is_default) || (b.updated_at - a.updated_at) || (b.id - a.id))[0] ?? null
+
+  const hasWorkersProfileFor = (preferredId?: number | null): boolean => {
+    if (!secret) return false
+    if (Number.isFinite(preferredId) && Number(preferredId) > 0) {
+      const preferred = textById.get(Number(preferredId))
+      if (
+        preferred
+        && decryptedTextMap.get(preferred.id)
+        && (preferred.provider === 'workers_ai' || isWorkersAiBaseUrl(preferred.base_url))
+      ) {
+        return true
       }
-      result[generator.target_key] = true
-    } catch { result[generator.target_key] = false }
+    }
+    return Boolean(fallbackWorkersProfile && decryptedTextMap.get(fallbackWorkersProfile.id))
+  }
+
+  const result: Record<string, boolean> = {}
+  for (const generator of generators) {
+    const providerMode = generator.provider_mode === 'profile' ? 'profile' : 'workers_ai'
+    if (generator.target_key !== 'cover') {
+      if (providerMode === 'workers_ai') {
+        result[generator.target_key] = hasWorkersAiBinding || hasWorkersProfileFor(generator.text_profile_id)
+      } else {
+        const chosen = Number.isFinite(generator.text_profile_id) && Number(generator.text_profile_id) > 0
+          ? textById.get(Number(generator.text_profile_id))
+          : defaultTextProfile
+        result[generator.target_key] = Boolean(secret && chosen && decryptedTextMap.get(chosen.id))
+      }
+    } else if (providerMode === 'workers_ai') {
+      result[generator.target_key] = hasCoverWorkersAiBinding || hasWorkersProfileFor(undefined)
+    } else {
+      const chosen = Number.isFinite(generator.image_profile_id) && Number(generator.image_profile_id) > 0
+        ? imageById.get(Number(generator.image_profile_id))
+        : defaultImageProfile
+      result[generator.target_key] = Boolean(secret && chosen && decryptedImageMap.get(chosen.id))
+    }
   }
   return result
 }

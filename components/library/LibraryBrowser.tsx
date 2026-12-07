@@ -1,7 +1,8 @@
 'use client'
 
 import { useUnsavedChanges } from '@/components/admin/UnsavedChanges'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -16,24 +17,70 @@ import {
   Wrench,
   X,
   Pin,
+  ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react'
 import {
   libraryKey,
+  libraryKinds,
   libraryLabels,
   sourceHost,
   type LibraryItem,
+  type LibraryKind,
   type LibraryQuery,
 } from '@/lib/library/types'
 import { Button, Menu, Modal, Select } from '@/components/admin/ui'
 import { LibraryDetail } from './LibraryDetail'
-import { CaptureForm } from './CaptureForm'
 import { libraryRequest, type Collection } from './client'
 import { useWorkspace, type Selection } from './WorkspaceState'
-import { HandoffDialog } from './HandoffDialog'
-import { AddCollectionItems } from './AddCollectionItems'
 
 export { libraryRequest, type Collection } from './client'
+
+const CaptureForm = dynamic(() => import('./CaptureForm').then((mod) => mod.CaptureForm), {
+  ssr: false,
+})
+
+const HandoffDialog = dynamic(() => import('./HandoffDialog').then((mod) => mod.HandoffDialog), {
+  ssr: false,
+})
+
+const AddCollectionItems = dynamic(
+  () => import('./AddCollectionItems').then((mod) => mod.AddCollectionItems),
+  { ssr: false },
+)
+
+const QualityHygieneModal = dynamic(
+  () => import('./QualityHygieneModal').then((mod) => mod.QualityHygieneModal),
+  { ssr: false },
+)
+
+const shortDateFormatter = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'Asia/Shanghai',
+})
+
+const LRU_MAX_ITEMS = 30
+const VALID_KINDS = new Set<string>(libraryKinds)
+
+type CachedDetail = { item: LibraryItem; html: string }
+
+function lruGet(cache: Map<string, CachedDetail>, key: string): CachedDetail | undefined {
+  const entry = cache.get(key)
+  if (!entry) return undefined
+  cache.delete(key)
+  cache.set(key, entry)
+  return entry
+}
+
+function lruSet(cache: Map<string, CachedDetail>, key: string, value: CachedDetail) {
+  if (cache.has(key)) cache.delete(key)
+  cache.set(key, value)
+  if (cache.size > LRU_MAX_ITEMS) {
+    const oldest = cache.keys().next().value
+    if (oldest !== undefined) cache.delete(oldest)
+  }
+}
 
 const icons = {
   note: BookOpen,
@@ -100,16 +147,41 @@ export function LibraryBrowser({
   const router = useRouter()
   const flush = useRef<(() => Promise<boolean>) | null>(null)
   const search = useRef<HTMLInputElement>(null)
-  const { checked, setChecked, usage, sync } = useWorkspace()
+  const cacheRef = useRef<Map<string, CachedDetail>>(new Map())
+  const requestSeqRef = useRef(0)
+  const { checked, setChecked, usage, sync, loadSearches } = useWorkspace()
   const guard = useUnsavedChanges(false, async () => true)
+
+  const [listItems, setListItems] = useState<LibraryItem[]>(items)
+  const [activeItem, setActiveItem] = useState<LibraryItem | null>(selected)
+  const [activeHtml, setActiveHtml] = useState<string>(html)
+  const [loadingKey, setLoadingKey] = useState<string>('')
+  const [prevProps, setPrevProps] = useState({ items, selected, html })
+
+  if (prevProps.items !== items || prevProps.selected !== selected || prevProps.html !== html) {
+    setPrevProps({ items, selected, html })
+    setListItems(items)
+    setActiveItem(selected)
+    setActiveHtml(html)
+    setLoadingKey('')
+  }
+
   const [handoff, setHandoff] = useState<Selection | null>(null)
   const [creating, setCreating] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [hygieneOpen, setHygieneOpen] = useState(false)
   const [error, setError] = useState('')
   const [focus, setFocus] = useState(false)
   const [filters, setFilters] = useState(false)
   const [history, setHistory] = useState(false)
   const [expanded, setExpanded] = useState(false)
+
+  // Seed LRU cache with SSR-rendered selected item so switching back is 0ms.
+  useEffect(() => {
+    if (selected) {
+      lruSet(cacheRef.current, libraryKey(selected), { item: selected, html })
+    }
+  }, [selected, html])
 
   const collection = collections.find((c) => c.id === query.collection)
   const selection = Object.values(checked)
@@ -123,31 +195,155 @@ export function LibraryBrowser({
           ? '待决定'
           : '资料库')
 
-  function url(changes: Record<string, string | number | undefined>) {
-    const params = new URLSearchParams()
-    for (const [key, value] of Object.entries(query))
-      if (value !== undefined && value !== false)
-        params.set(key, value === true ? '1' : String(value))
-    for (const [key, value] of Object.entries(changes))
-      if (value === undefined || value === '') params.delete(key)
-      else params.set(key, String(value))
-    return `/admin/library?${params}`
-  }
+  const url = useCallback(
+    (changes: Record<string, string | number | undefined>) => {
+      const params = new URLSearchParams()
+      for (const [key, value] of Object.entries(query))
+        if (value !== undefined && value !== false)
+          params.set(key, value === true ? '1' : String(value))
+      for (const [key, value] of Object.entries(changes))
+        if (value === undefined || value === '') params.delete(key)
+        else params.set(key, String(value))
+      return `/admin/library?${params}`
+    },
+    [query],
+  )
 
   async function navigate(href: string) {
     if (!flush.current || (await flush.current())) router.push(href, { scroll: false })
   }
 
-  const selectedKey = selected ? libraryKey(selected) : ''
-  const readRef = useRef(selected)
+  const selectedKey = activeItem ? libraryKey(activeItem) : ''
+
+  const selectItem = useCallback(
+    async (kind: LibraryKind, id: string, opts: { pushHistory?: boolean } = {}) => {
+      const { pushHistory = true } = opts
+      const key = `${kind}:${id}`
+      if (flush.current && !(await flush.current())) return
+
+      setError('')
+      if (pushHistory) {
+        const nextUrl = url({ item: key })
+        window.history.pushState({ libraryItem: key }, '', nextUrl)
+      }
+
+      const cached = lruGet(cacheRef.current, key)
+      if (cached) {
+        requestSeqRef.current += 1
+        setLoadingKey('')
+        setActiveItem(cached.item)
+        setActiveHtml(cached.html)
+        return
+      }
+
+      const seq = ++requestSeqRef.current
+      setLoadingKey(key)
+      try {
+        const data = (await libraryRequest({ action: 'get', kind, id })) as {
+          item: LibraryItem
+          html?: string
+        }
+        const entry: CachedDetail = {
+          item: data.item,
+          html: typeof data.html === 'string' ? data.html : '',
+        }
+        lruSet(cacheRef.current, key, entry)
+        if (requestSeqRef.current === seq) {
+          setActiveItem(entry.item)
+          setActiveHtml(entry.html)
+          setLoadingKey('')
+        }
+      } catch (e) {
+        if (requestSeqRef.current === seq) {
+          setLoadingKey('')
+          setError(e instanceof Error ? e.message : '加载内容失败')
+        }
+      }
+    },
+    [url],
+  )
+
+  const closeDetail = useCallback(
+    async (opts: { pushHistory?: boolean } = {}) => {
+      const { pushHistory = true } = opts
+      if (flush.current && !(await flush.current())) return
+      requestSeqRef.current += 1
+      setLoadingKey('')
+      setActiveItem(null)
+      setActiveHtml('')
+      if (pushHistory) {
+        window.history.pushState({ libraryItem: null }, '', url({ item: undefined }))
+      }
+    },
+    [url],
+  )
+
+  const handleItemUpdated = useCallback((updated: LibraryItem, updatedHtml?: string) => {
+    const key = libraryKey(updated)
+    const existing = cacheRef.current.get(key)
+    lruSet(cacheRef.current, key, {
+      item: updated,
+      html: typeof updatedHtml === 'string' ? updatedHtml : (existing?.html ?? ''),
+    })
+    setActiveItem((prev) => (prev && libraryKey(prev) === key ? updated : prev))
+    if (typeof updatedHtml === 'string') {
+      setActiveHtml(updatedHtml)
+    }
+    setListItems((prev) =>
+      prev.map((row) =>
+        libraryKey(row) === key
+          ? {
+              ...row,
+              title: updated.title,
+              summary: updated.summary,
+              topics: updated.topics,
+              favorite: updated.favorite,
+              archived: updated.archived,
+              revision: updated.revision,
+              content: updated.content.slice(0, 240),
+            }
+          : row,
+      ),
+    )
+  }, [])
+
+  // Handle browser Back/Forward seamlessly when navigating between ?item=... states.
   useEffect(() => {
-    readRef.current = selected
-  }, [selected])
+    const onPopState = () => {
+      if (window.location.pathname !== '/admin/library') return
+      const params = new URLSearchParams(window.location.search)
+      const ref = params.get('item') || ''
+      if (!ref) {
+        requestSeqRef.current += 1
+        setLoadingKey('')
+        setActiveItem(null)
+        setActiveHtml('')
+        return
+      }
+      const split = ref.indexOf(':')
+      if (split > 0) {
+        const itemKind = ref.slice(0, split)
+        const id = ref.slice(split + 1)
+        if (VALID_KINDS.has(itemKind) && id.length <= 200) {
+          void selectItem(itemKind as LibraryKind, id, { pushHistory: false })
+        }
+      }
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [selectItem])
+
+  const readRef = useRef(activeItem)
+  useEffect(() => {
+    readRef.current = activeItem
+  }, [activeItem])
+
   useEffect(() => {
     const item = readRef.current
     if (selectedKey && item && !item.archived)
       void sync({ action: 'read', kind: item.kind, id: item.id })
   }, [selectedKey, sync])
+
   useEffect(() => {
     if (new URLSearchParams(location.search).get('focus') === 'search') search.current?.focus()
     const refresh = () => {
@@ -179,7 +375,7 @@ export function LibraryBrowser({
   }
 
   return (
-    <div className={`library-workspace ${selected && focus ? 'library-focus' : ''}`}>
+    <div className={`library-workspace ${activeItem && focus ? 'library-focus' : ''}`}>
       <header className="library-heading">
         <h1>{title}</h1>
         <div className="library-search-wrap">
@@ -204,7 +400,10 @@ export function LibraryBrowser({
               aria-label="搜索资料内容"
               defaultValue={query.q}
               placeholder="搜索标题、正文、主题…"
-              onFocus={() => setHistory(!search.current?.value)}
+              onFocus={() => {
+                setHistory(!search.current?.value)
+                void loadSearches()
+              }}
               onChange={() => setHistory(!search.current?.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') setHistory(false)
@@ -283,6 +482,7 @@ export function LibraryBrowser({
                   item: undefined,
                   page: undefined,
                 })}
+                prefetch={false}
                 scroll={false}
               >
                 {kind === 'all' ? '全部内容' : libraryLabels[kind]}
@@ -292,6 +492,10 @@ export function LibraryBrowser({
         )}
         <div className="library-view-options">
           <span className="library-total-count">{total} 条</span>
+          <Button variant="ghost" onClick={() => setHygieneOpen(true)}>
+            <ShieldCheck size={15} aria-hidden="true" />
+            <span>内容体检</span>
+          </Button>
           <Button variant="ghost" aria-label="筛选资料" onClick={() => setFilters(true)}>
             <SlidersHorizontal size={15} />
           </Button>
@@ -328,6 +532,7 @@ export function LibraryBrowser({
                 item: undefined,
                 page: undefined,
               })}
+              prefetch={false}
             >
               <Archive size={15} />
             </Link>
@@ -338,7 +543,11 @@ export function LibraryBrowser({
       {!!chips.length && (
         <div className="library-filter-chips">
           {chips.map(([key, label]) => (
-            <Link key={key} href={url({ [key]: undefined, item: undefined, page: undefined })}>
+            <Link
+              key={key}
+              href={url({ [key]: undefined, item: undefined, page: undefined })}
+              prefetch={false}
+            >
               {label}
               <X size={12} />
             </Link>
@@ -354,6 +563,7 @@ export function LibraryBrowser({
               item: undefined,
               page: undefined,
             })}
+            prefetch={false}
           >
             清除筛选
           </Link>
@@ -387,9 +597,9 @@ export function LibraryBrowser({
         </p>
       )}
 
-      <div className={`library-split ${selected ? 'has-detail' : ''}`}>
+      <div className={`library-split ${activeItem ? 'has-detail' : ''}`}>
         <section className="library-list" aria-label="资料列表">
-          {!items.length && (
+          {!listItems.length && (
             <div className="library-empty atelier-crosshair">
               <span className="library-empty-emblem" aria-hidden="true">
                 <BookOpen size={24} />
@@ -408,6 +618,7 @@ export function LibraryBrowser({
                   <Link
                     className="admin-button"
                     href={`/admin/library?q=${encodeURIComponent(query.q)}&sort=relevance`}
+                    prefetch={false}
                   >
                     搜索全部资料
                   </Link>
@@ -424,146 +635,155 @@ export function LibraryBrowser({
             </div>
           )}
 
-          {items.map((item) => (
-            <div
-              className={`library-row content-row ${query.kind ? 'single-type' : ''} ${selectedKey === libraryKey(item) ? 'is-selected' : ''}`}
-              key={libraryKey(item)}
-            >
-              <label className="library-check">
-                <input
-                  type="checkbox"
-                  aria-label={`选择 ${item.title}`}
-                  disabled={selection.length >= 20 && !checked[libraryKey(item)]}
-                  checked={!!checked[libraryKey(item)]}
-                  onChange={() =>
-                    setChecked((value) => {
-                      const next = { ...value }
-                      const key = libraryKey(item)
-                      if (next[key]) delete next[key]
-                      else next[key] = { kind: item.kind, id: item.id, title: item.title }
-                      return next
-                    })
-                  }
-                />
-              </label>
-              <Link
-                className="library-row-link"
-                href={url({ item: libraryKey(item) })}
-                scroll={false}
+          {listItems.map((item) => {
+            const key = libraryKey(item)
+            return (
+              <div
+                className={`library-row content-row ${query.kind ? 'single-type' : ''} ${selectedKey === key || loadingKey === key ? 'is-selected' : ''}`}
+                key={key}
               >
-                <span className="library-row-icon" data-kind={item.content_type}>
-                  <ItemIcon type={item.content_type} size={15} />
-                </span>
-                <div className="library-row-text">
-                  <h2 title={item.title}>
-                    <Highlight text={item.title} terms={item.match?.terms} />
-                    {item.favorite && (
-                      <Star className="library-fav-star" size={12} fill="currentColor" />
-                    )}
-                    {!!item.collection_pinned && <Pin className="library-pin-icon" size={12} />}
-                  </h2>
-                  <p>
-                    {item.match && (
-                      <span className="match-label">
-                        {
+                <label className="library-check">
+                  <input
+                    type="checkbox"
+                    aria-label={`选择 ${item.title}`}
+                    disabled={selection.length >= 20 && !checked[key]}
+                    checked={!!checked[key]}
+                    onChange={() =>
+                      setChecked((value) => {
+                        const next = { ...value }
+                        if (next[key]) delete next[key]
+                        else next[key] = { kind: item.kind, id: item.id, title: item.title }
+                        return next
+                      })
+                    }
+                  />
+                </label>
+                <Link
+                  className="library-row-link"
+                  href={url({ item: key })}
+                  prefetch={false}
+                  scroll={false}
+                  onClick={(e) => {
+                    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                    e.preventDefault()
+                    void selectItem(item.kind, item.id)
+                  }}
+                >
+                  <span className="library-row-icon" data-kind={item.content_type}>
+                    <ItemIcon type={item.content_type} size={15} />
+                  </span>
+                  <div className="library-row-text">
+                    <h2 title={item.title}>
+                      <Highlight text={item.title} terms={item.match?.terms} />
+                      {item.favorite && (
+                        <Star className="library-fav-star" size={12} fill="currentColor" />
+                      )}
+                      {!!item.collection_pinned && <Pin className="library-pin-icon" size={12} />}
+                    </h2>
+                    <p>
+                      {item.match && (
+                        <span className="match-label">
                           {
-                            title: '标题',
-                            summary: '摘要',
-                            topics: '主题',
-                            saved_reason: '保存原因',
-                            content: '正文',
-                            source_url: '来源',
-                          }[item.match.field]
+                            {
+                              title: '标题',
+                              summary: '摘要',
+                              topics: '主题',
+                              saved_reason: '保存原因',
+                              content: '正文',
+                              source_url: '来源',
+                            }[item.match.field]
+                          }
+                          ：
+                        </span>
+                      )}
+                      <Highlight
+                        text={
+                          item.match?.text ||
+                          (item.content_type === 'inspiration'
+                            ? item.content
+                            : item.summary || item.content
+                          )
+                            .replace(/[#*`>]/g, '')
+                            .slice(0, 150) ||
+                          '打开查看来源'
                         }
-                        ：
-                      </span>
-                    )}
-                    <Highlight
-                      text={
-                        item.match?.text ||
-                        (item.content_type === 'inspiration'
-                          ? item.content
-                          : item.summary || item.content
-                        )
-                          .replace(/[#*`>]/g, '')
-                          .slice(0, 150) ||
-                        '打开查看来源'
-                      }
-                      terms={item.match?.terms}
-                    />
-                  </p>
-                </div>
-              </Link>
-              {!query.kind && (
-                <span className="library-row-type">
-                  {libraryLabels[item.content_type] || '资料'}
+                        terms={item.match?.terms}
+                      />
+                    </p>
+                  </div>
+                </Link>
+                {!query.kind && (
+                  <span className="library-row-type">
+                    {libraryLabels[item.content_type] || '资料'}
+                  </span>
+                )}
+                <button
+                  className="library-row-topic"
+                  title={item.topics.join('、')}
+                  disabled={!item.topics.length}
+                  onClick={() =>
+                    void navigate(url({ topic: item.topics[0], item: undefined, page: undefined }))
+                  }
+                >
+                  {item.topics[0] || '—'}
+                </button>
+                <span className="library-row-source">
+                  {item.source_status === 'unavailable'
+                    ? '原文未读取'
+                    : sourceHost(item.source_url) ||
+                      (item.submitted_by === 'agent' ? 'Agent 提交' : 'Studio')}
                 </span>
-              )}
-              <button
-                className="library-row-topic"
-                title={item.topics.join('、')}
-                disabled={!item.topics.length}
-                onClick={() =>
-                  void navigate(url({ topic: item.topics[0], item: undefined, page: undefined }))
-                }
-              >
-                {item.topics[0] || '—'}
-              </button>
-              <span className="library-row-source">
-                {item.source_status === 'unavailable'
-                  ? '原文未读取'
-                  : sourceHost(item.source_url) ||
-                    (item.submitted_by === 'agent' ? 'Agent 提交' : 'Studio')}
-              </span>
-              <time dateTime={new Date(item.created_at * 1000).toISOString()}>
-                {new Intl.DateTimeFormat('zh-CN', {
-                  month: '2-digit',
-                  day: '2-digit',
-                  timeZone: 'Asia/Shanghai',
-                }).format(item.created_at * 1000)}
-              </time>
-              <Menu
-                label={`${item.title}的操作`}
-                items={[
-                  {
-                    label: '打开内容',
-                    onSelect: () => void navigate(url({ item: libraryKey(item) })),
-                  },
-                  ...(collection
-                    ? [
-                        {
-                          label: item.collection_pinned ? '取消集合内置顶' : '置顶到集合顶部',
-                          onSelect: () => void pin(item),
-                        },
-                      ]
-                    : []),
-                  {
-                    label: item.archived ? '恢复内容' : '归档内容',
-                    onSelect: () =>
-                      void (async () => {
-                        if (flush.current && !(await flush.current())) return
-                        const current = (
-                          await libraryRequest({ action: 'get', kind: item.kind, id: item.id })
-                        ).item
-                        await libraryRequest({
-                          action: 'update',
-                          kind: item.kind,
-                          id: item.id,
-                          expected_revision: current.revision,
-                          changes: { archived: !current.archived },
-                        })
-                        router.refresh()
-                      })().catch((e) => setError(e.message)),
-                  },
-                ]}
-              />
-            </div>
-          ))}
+                <time dateTime={new Date(item.created_at * 1000).toISOString()}>
+                  {shortDateFormatter.format(item.created_at * 1000)}
+                </time>
+                <Menu
+                  label={`${item.title}的操作`}
+                  items={[
+                    {
+                      label: '打开内容',
+                      onSelect: () => void selectItem(item.kind, item.id),
+                    },
+                    ...(collection
+                      ? [
+                          {
+                            label: item.collection_pinned ? '取消集合内置顶' : '置顶到集合顶部',
+                            onSelect: () => void pin(item),
+                          },
+                        ]
+                      : []),
+                    {
+                      label: item.archived ? '恢复内容' : '归档内容',
+                      onSelect: () =>
+                        void (async () => {
+                          if (flush.current && !(await flush.current())) return
+                          const current = (
+                            await libraryRequest({ action: 'get', kind: item.kind, id: item.id })
+                          ).item
+                          await libraryRequest({
+                            action: 'update',
+                            kind: item.kind,
+                            id: item.id,
+                            expected_revision: current.revision,
+                            changes: { archived: !current.archived },
+                          })
+                          cacheRef.current.delete(key)
+                          router.refresh()
+                        })().catch((e) => setError(e.message)),
+                    },
+                  ]}
+                />
+              </div>
+            )
+          })}
 
           {(page > 1 || hasMore) && (
             <nav className="library-pagination" aria-label="资料分页">
               {page > 1 ? (
-                <Link href={url({ page: page - 1, item: undefined })} scroll={false}>
+                <Link
+                  href={url({ page: page - 1, item: undefined })}
+                  prefetch={false}
+                  scroll={false}
+                >
                   上一页
                 </Link>
               ) : (
@@ -571,7 +791,11 @@ export function LibraryBrowser({
               )}
               <span>第 {page} 页</span>
               {hasMore ? (
-                <Link href={url({ page: page + 1, item: undefined })} scroll={false}>
+                <Link
+                  href={url({ page: page + 1, item: undefined })}
+                  prefetch={false}
+                  scroll={false}
+                >
                   下一页
                 </Link>
               ) : (
@@ -581,21 +805,27 @@ export function LibraryBrowser({
           )}
         </section>
 
-        {selected && (
+        {activeItem && (
           <section className="library-reader" aria-label="内容详情" key={selectedKey}>
             <LibraryDetail
-              item={selected}
-              html={html}
+              item={activeItem}
+              html={activeHtml}
               collections={collections}
               closeHref={url({ item: undefined })}
               focus={focus}
               onFocus={() => setFocus(!focus)}
+              onClose={() => void closeDetail()}
+              onUpdated={handleItemUpdated}
               registerFlush={(fn) => {
                 flush.current = fn
               }}
               onHandoff={() =>
                 setHandoff({
-                  [selectedKey]: { kind: selected.kind, id: selected.id, title: selected.title },
+                  [selectedKey]: {
+                    kind: activeItem.kind,
+                    id: activeItem.id,
+                    title: activeItem.title,
+                  },
                 })
               }
             />
@@ -611,11 +841,13 @@ export function LibraryBrowser({
         }}
         title="收录内容"
       >
-        <CaptureForm
-          beforeSave={() => (flush.current ? flush.current() : Promise.resolve(true))}
-          collection={collection?.id}
-          onClose={() => setCreating(false)}
-        />
+        {creating && (
+          <CaptureForm
+            beforeSave={() => (flush.current ? flush.current() : Promise.resolve(true))}
+            collection={collection?.id}
+            onClose={() => setCreating(false)}
+          />
+        )}
       </Modal>
 
       {handoff && (
@@ -631,6 +863,17 @@ export function LibraryBrowser({
           collection={collection}
           onClose={() => setAdding(false)}
           onSaved={() => router.refresh()}
+        />
+      )}
+
+      {hygieneOpen && (
+        <QualityHygieneModal
+          open={hygieneOpen}
+          onClose={() => setHygieneOpen(false)}
+          onApplied={() => {
+            cacheRef.current.clear()
+            router.refresh()
+          }}
         />
       )}
 

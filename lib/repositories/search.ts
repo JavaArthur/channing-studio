@@ -5,13 +5,19 @@ import type { Post, PostWithTags } from '@/lib/repositories/types'
 const SEARCH_POST_COLUMNS =
   "posts.id, posts.slug, posts.title, '' AS content, '' AS html, posts.description, posts.category, posts.tags, posts.status, posts.password, posts.is_pinned, posts.is_hidden, posts.cover_image, posts.kind, posts.source_url, posts.deleted_at, posts.published_at, posts.updated_at, posts.view_count"
 
+// FTS5 is disabled by default on D1 (SQLITE_CORRUPT_VTAB); only probe posts_fts when explicitly enabled.
 let ftsUnavailable = false
 
 export function resetSearchFtsAvailabilityCache(): void {
   ftsUnavailable = false
 }
 
-// 全文搜索（FTS5，回退 LIKE；超出 D1 模式长度时使用子串匹配）
+function isFtsSearchEnabled(): boolean {
+  const flag = process.env.ENABLE_FTS_SEARCH?.trim().toLowerCase()
+  return flag === '1' || flag === 'true' || flag === 'yes' || flag === 'on'
+}
+
+// 全文搜索（默认直走 LIKE / 子串回退，避免冷启动向 D1 发出注定失败的 posts_fts 探测）
 export async function searchPosts(
   db: Database,
   query: string,
@@ -30,7 +36,7 @@ export async function searchPosts(
   if (!includeDeleted) conditions.push('posts.deleted_at IS NULL')
   const whereClause = conditions.length > 0 ? `AND ${conditions.join(' AND ')}` : ''
 
-  if (!ftsUnavailable) {
+  if (isFtsSearchEnabled() && !ftsUnavailable) {
     try {
       const ftsResult = await db
         .prepare(

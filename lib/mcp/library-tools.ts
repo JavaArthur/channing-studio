@@ -16,7 +16,9 @@ import {
 } from '@/lib/repositories/library'
 import { createAgentBrainItem } from '@/lib/repositories/agent-brain'
 import { parseFields, BrainApiError } from '@/lib/agent-brain/validation'
+import { QualityGateError } from '@/lib/library/quality-config'
 import type { Database } from '@/lib/repositories/schema'
+
 async function result(action: () => Promise<unknown>) {
   try {
     const value = await action()
@@ -27,10 +29,23 @@ async function result(action: () => Promise<unknown>) {
     }
   } catch (error) {
     const data = {
-      error: {
-        status: error instanceof BrainApiError ? error.status : 500,
-        message: error instanceof BrainApiError ? error.message : 'Library operation failed',
-      },
+      error:
+        error instanceof QualityGateError
+          ? {
+              status: error.status,
+              code: error.code,
+              message: error.message,
+              decision: error.quality.decision,
+              score: error.quality.score,
+              reasons: error.quality.reasons,
+              quality: error.quality,
+              ...(error.duplicateOf ? { duplicate_of: error.duplicateOf } : {}),
+              hint: error.hint,
+            }
+          : {
+              status: error instanceof BrainApiError ? error.status : 500,
+              message: error instanceof BrainApiError ? error.message : 'Library operation failed',
+            },
     }
     return {
       isError: true,
@@ -77,11 +92,11 @@ export function registerLibraryTools(server: McpServer, db: Database, write: boo
     'capture_library_item',
     {
       description:
-        'Save to Studio as a private tool, article summary, note or prompt. Legacy inspiration writes go to the ai operations account; prefer create_x_draft for X copy and bg accounts. Agents classify and summarize before saving. Preserve original HTTP(S) source and useful context; do not import Flomo originals. Articles store key points, summary and why useful, not a full original copy. If the source could not be read, set source_status=unavailable; never invent a summary. Use decision_question only for an actual question requiring the user. Reuse request_key and exact input on retries. Tool/article duplicate sources reuse existing content without overwriting human edits. Return href to the user. This never publishes.',
+        'Save to Studio as a private tool, article summary, note or prompt. Legacy inspiration writes go to the ai operations account; prefer create_x_draft for X copy and bg accounts. Agents classify and summarize before saving: always provide summary, topics and saved_reason. Do not submit empty-run daily patrol logs (e.g. Bot 每日 X 学习 with no new findings), raw error traces, or scrape failures. Preserve original HTTP(S) source and useful context; do not import Flomo originals. Articles store key points, summary and why useful, not a full original copy. If the source could not be read, set source_status=unavailable; never invent a summary. Use decision_question only for an actual question requiring the user. Reuse request_key and exact input on retries. Duplicate sources/titles are detected and return existing href so you can update instead of duplicating. Pass bypass_quality_gate=true only when explicitly instructed to override soft quality checks. Return href to the user. This never publishes.',
       inputSchema: captureSchema,
       annotations: { ...writeAnnotations, idempotentHint: true },
     },
-    (args) => result(() => captureLibraryItem(db, args)),
+    (args) => result(() => captureLibraryItem(db, args, 'agent')),
   )
   server.registerTool(
     'update_library_item',

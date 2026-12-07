@@ -1,6 +1,5 @@
 import { renderPostMarkdownToHtml } from '@/lib/post-render'
-import { getWorkingCopy } from '@/lib/repositories/drafts'
-import { getPostBySlug } from '@/lib/db'
+import { mapPostWithTags, type Post } from '@/lib/db'
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
 import { isAdminAuthenticated, COOKIE_NAME } from '@/lib/admin-auth'
 import { cookies } from 'next/headers'
@@ -49,11 +48,25 @@ export default async function EditorPage({
   if (edit) {
     const env = await getAppCloudflareEnv().catch(() => ({ DB: undefined }))
     if (env?.DB) {
-      const post = await getPostBySlug(env.DB, edit, undefined, { includeUnpublished: true }).catch(
-        () => null,
-      )
+      const [postRes, workingRes] = (await env.DB
+        .batch([
+          env.DB.prepare('SELECT * FROM posts WHERE slug = ?').bind(edit),
+          env.DB
+            .prepare(
+              'SELECT post_id, payload, revision, base_revision, updated_at FROM post_working_copies WHERE post_id = (SELECT id FROM posts WHERE slug = ? LIMIT 1)',
+            )
+            .bind(edit),
+        ])
+        .catch(() => [null, null])) as Array<{ results?: unknown[] } | null>
+
+      const rawPost = (postRes?.results?.[0] ?? null) as Post | null
+      const post = rawPost ? mapPostWithTags(rawPost) : null
       if (post) {
-        const working = await getWorkingCopy(env.DB, post.id).catch(() => null)
+        const working = (workingRes?.results?.[0] ?? null) as {
+          payload?: string
+          revision?: number
+          base_revision?: number
+        } | null
         let draft: Record<string, unknown> = {}
         if (working?.payload) {
           try {

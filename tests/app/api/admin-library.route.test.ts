@@ -182,3 +182,41 @@ it('invalidates public cache after publishing and withdrawing a library snapshot
   ).toBe(200)
   expect(mocks.invalidatePublicContentCache).toHaveBeenCalledTimes(2)
 })
+
+it('wires quality gate into /api/admin/library capture: lenient for manual, 422 on hard redlines', async () => {
+  const shortManual = await POST(
+    request({
+      action: 'capture',
+      input: {
+        request_key: crypto.randomUUID(),
+        type: 'note',
+        title: '手工短笔记',
+        content: '随手记一句',
+      },
+    }),
+  )
+  expect(shortManual.status).toBe(200)
+  const manualData = await shortManual.json()
+  expect(manualData.item.submitted_by).toBe('manual')
+  expect(manualData.decision).toBe('allow')
+  expect(manualData.quarantined).toBe(false)
+  expect(typeof manualData.score).toBe('number')
+  expect(Array.isArray(manualData.reasons)).toBe(true)
+
+  const hardReject = await POST(
+    request({
+      action: 'capture',
+      input: {
+        request_key: crypto.randomUUID(),
+        type: 'note',
+        title: '!!!',
+        content: 'symbol-only title should trigger hard redline',
+      },
+    }),
+  )
+  expect(hardReject.status).toBe(422)
+  const rejectedData = await hardReject.json()
+  expect(rejectedData.code).toBe('QUALITY_GATE_REJECTED')
+  expect(rejectedData.evaluation).toMatchObject({ decision: 'reject' })
+  expect(rejectedData.error).toBeTruthy()
+})

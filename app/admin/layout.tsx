@@ -1,11 +1,8 @@
-import '@/styles/article-prose.css'
-import '@/styles/editor-prose.css'
 import '@/styles/admin.css'
 import '@/styles/learning.css'
-import '@/styles/operations.css'
-import 'katex/dist/katex.min.css'
 
 // Keep private workspace styles out of public entry points, including the homepage.
+// Route-specific prose/operations/KaTeX CSS is loaded only by /admin/learning, /admin/library, /admin/operations, and /editor.
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return children
 }

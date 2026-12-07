@@ -46,8 +46,8 @@ it('matches multiple Chinese/English terms across fields and surfaces deep, esca
     '开头\n'.repeat(400) + '浏览器自动化 <script>example</script>',
     { summary: '回归测试', topics: ['工程'], saved_reason: '产品演示' },
   )
-  await note('Playwright 工具', '浏览器自动化')
-  await note('Other', 'Playwright 浏览器自动化')
+  await note('Playwright 工具', '浏览器自动化测试框架，适合端到端回归验证、页面巡检工作流与跨浏览器稳定性校验')
+  await note('Other', 'Playwright 浏览器自动化与无头浏览器回归测试实践说明文档及常见问题汇总')
   const result = await searchLibrary(db, { q: 'PLAYWRIGHT 浏览器 自动化', sort: 'relevance' })
   expect(result.total).toBe(3)
   expect(result.items.find((i) => i.id === first.item.id)?.match?.text).toContain('浏览器自动化')
@@ -67,7 +67,7 @@ it('loads curated snapshots, preserves extra public fields, retains withdrawal a
     request_key: crypto.randomUUID(),
     type: 'prompt',
     title: 'Private',
-    content: '  private\n\n',
+    content: '  private prompt body with enough detail\n\n',
     source_url: 'https://example.com/private',
   })
   const published = await publishLibraryResource(db, 'prompt', item.id, item.revision, {
@@ -128,7 +128,7 @@ it('syncs bounded usage without changing content revisions or inspiration state,
     request_key: crypto.randomUUID(),
     type: 'inspiration',
     title: 'Idea',
-    content: '  exact\n\n',
+    content: '  exact inspiration body with context\n\n',
   })
   sqlite.prepare("UPDATE x_drafts SET status='posted' WHERE id=?").run(item.id)
   const before = await getLibraryItem(db, item.kind, item.id)
@@ -148,7 +148,7 @@ it('syncs bounded usage without changing content revisions or inspiration state,
   await updateLibraryItem(db, item.kind, item.id, before.revision, { archived: true })
   expect((await searchLibrary(db, { recent: true })).total).toBe(0)
   for (let i = 0; i < 103; i++) {
-    const { item: n } = await note(`read ${i}`)
+    const { item: n } = await note(`read ${i}`, `Reading history entry ${i} with enough body context to stay active`)
     await recordLibraryRead(db, n.kind, n.id)
   }
   expect(sqlite.prepare('SELECT COUNT(*) AS n FROM admin_recent_items').get()!.n).toBe(100)
@@ -158,7 +158,7 @@ it('syncs bounded usage without changing content revisions or inspiration state,
 it('pins collections and members independently of content/collection revisions and excludes archived collections', async () => {
   const a = await saveBrainItem(db, 'projects', { title: 'A' }),
     b = await saveBrainItem(db, 'projects', { title: 'B' })
-  const { item } = await note('Important')
+  const { item } = await note('Important', 'Important engineering reference note kept inside collection A')
   const first = (await listCollections(db)).find((c) => c.id === a)!
   await linkLibraryCollection(db, a, item.kind, item.id, first.revision)
   const revision = (await listCollections(db)).find((c) => c.id === a)!.revision

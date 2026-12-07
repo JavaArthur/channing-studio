@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -14,16 +14,37 @@ import {
   Star,
 } from 'lucide-react'
 import { PropertyPanel } from './PropertyPanel'
-import { PublicationEditor } from './PublicationEditor'
 import { Button, Input, Menu, Modal } from '@/components/admin/ui'
 import { libraryLabels, sourceHost, type LibraryItem } from '@/lib/library/types'
-import { renderLibraryMarkdown } from '@/lib/library/markdown'
 import { useLibrarySave } from './useLibrarySave'
 import { copyText, fetchItem, libraryRequest, type Collection } from './client'
 
 const DocumentEditor = dynamic(() => import('./DocumentEditor'), {
   ssr: false,
   loading: () => <p role="status">正在加载编辑器…</p>,
+})
+
+const PublicationEditor = dynamic(
+  () => import('./PublicationEditor').then((mod) => mod.PublicationEditor),
+  { ssr: false },
+)
+
+const createdDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+const createdDateTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
 })
 
 const statusLabels = {
@@ -43,6 +64,8 @@ export function LibraryDetail({
   onFocus,
   onHandoff,
   registerFlush,
+  onClose,
+  onUpdated,
 }: {
   item: LibraryItem
   html: string
@@ -52,9 +75,28 @@ export function LibraryDetail({
   onFocus: () => void
   onHandoff: () => void
   registerFlush: (fn: (() => Promise<boolean>) | null) => void
+  onClose?: () => void
+  onUpdated?: (item: LibraryItem, html?: string) => void
 }) {
   const router = useRouter()
-  const { item, status, error: saveError, queue, draftStorageError } = useLibrarySave(original)
+  const [renderedOverride, setRenderedOverride] = useState<{
+    content: string
+    html: string
+  } | null>(null)
+
+  const handleSaved = useCallback(
+    (savedItem: LibraryItem, savedHtml?: string) => {
+      if (typeof savedHtml === 'string') {
+        setRenderedOverride({ content: savedItem.content, html: savedHtml })
+      }
+      onUpdated?.(savedItem, savedHtml)
+    },
+    [onUpdated],
+  )
+
+  const { item, status, error: saveError, queue, draftStorageError } = useLibrarySave(original, {
+    onSaved: handleSaved,
+  })
   const [editing, setEditing] = useState(false)
   const [properties, setProperties] = useState(false)
   const [publishing, setPublishing] = useState(false)
@@ -65,11 +107,36 @@ export function LibraryDetail({
   const [collectionOptions, setCollectionOptions] = useState(collections)
   const readOnly = ['artifact', 'post'].includes(item.kind)
   const exact = ['prompt', 'inspiration'].includes(item.kind)
-  const rendered = useMemo(
-    () =>
-      editing ? '' : item.content === original.content ? html : renderLibraryMarkdown(item.content),
-    [editing, item.content, original.content, html],
-  )
+
+  const hasFreshServerHtml =
+    item.content === original.content ||
+    (renderedOverride !== null && renderedOverride.content === item.content)
+
+  const rendered = editing
+    ? ''
+    : item.content === original.content
+      ? html
+      : renderedOverride && renderedOverride.content === item.content
+        ? renderedOverride.html
+        : ''
+
+  // Dynamically load markdown-it only if the user edited content and we lack server-rendered HTML.
+  useEffect(() => {
+    if (editing || exact || hasFreshServerHtml) return
+    let cancelled = false
+    const targetContent = item.content
+    void import('@/lib/library/markdown').then(({ renderLibraryMarkdown }) => {
+      if (!cancelled) {
+        setRenderedOverride({
+          content: targetContent,
+          html: renderLibraryMarkdown(targetContent),
+        })
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [editing, exact, hasFreshServerHtml, item.content])
 
   useEffect(() => {
     registerFlush(() => queue.flush())
@@ -93,12 +160,7 @@ export function LibraryDetail({
     return queue.getSnapshot().item
   }
 
-  const createdDate = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(item.created_at * 1000)
+  const createdDate = createdDateFormatter.format(item.created_at * 1000)
 
   return (
     <>
@@ -107,7 +169,14 @@ export function LibraryDetail({
           className="admin-button admin-button-ghost reader-back"
           aria-label="返回列表"
           href={closeHref}
+          prefetch={false}
           scroll={false}
+          onClick={(e) => {
+            if (!onClose) return
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+            e.preventDefault()
+            onClose()
+          }}
         >
           <ArrowLeft size={16} />
         </Link>
@@ -365,11 +434,7 @@ export function LibraryDetail({
           <TopicsInput initial={item.topics} onChange={(topics) => queue.patch({ topics })} />
           <div className="property-meta">
             <span>收录时间</span>
-            <time>
-              {new Date(item.created_at * 1000).toLocaleString('zh-CN', {
-                timeZone: 'Asia/Shanghai',
-              })}
-            </time>
+            <time>{createdDateTimeFormatter.format(item.created_at * 1000)}</time>
             <span>类型</span>
             <span>{libraryLabels[item.content_type]}</span>
           </div>
@@ -394,6 +459,7 @@ export function LibraryDetail({
                           remove: !!item.collections?.some((x) => x.id === c.id),
                         })
                         queue.accept(data.item)
+                        onUpdated?.(data.item)
                         setCollectionOptions(data.collections)
                       })
                     }
@@ -460,6 +526,7 @@ export function LibraryDetail({
             <Button
               onClick={() => {
                 queue.discard(remote)
+                onUpdated?.(remote)
                 setEditing(false)
                 setRemote(null)
               }}
@@ -477,6 +544,7 @@ export function LibraryDetail({
           onClose={() => setPublishing(false)}
           onSaved={(updated) => {
             queue.accept(updated)
+            onUpdated?.(updated)
             setMessage('公开版本已更新。')
           }}
         />

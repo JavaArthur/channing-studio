@@ -2,7 +2,7 @@ import { clearWorkingCopy } from '@/lib/repositories/drafts'
 import { deletePost, getPostBySlug, updatePost } from '@/lib/db'
 import { isAdminAuthenticated, COOKIE_NAME } from '@/lib/admin-auth'
 import { invalidatePublicContentCache } from '@/lib/cache'
-import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/public-cache'
+import { PUBLIC_CACHE_TAGS, postCacheTag, revalidatePublicTags } from '@/lib/public-cache'
 import { buildAutoDescription, normalizePostSlug } from '@/lib/post-utils'
 import { enqueueBackgroundJob } from '@/lib/background-jobs'
 import { renderPostMarkdownToHtml } from '@/lib/post-render'
@@ -15,6 +15,20 @@ async function checkAuth(req: NextRequest): Promise<boolean> {
 }
 
 type Ctx = { params: Promise<{ slug: string }> }
+
+async function loadPostWriteMeta(
+  db: D1Database,
+  slug: string,
+): Promise<{ id: number; slug: string; revision?: number; category?: string | null } | null> {
+  if (typeof db.prepare === 'function') {
+    const row = await db
+      .prepare('SELECT id, slug, revision, category FROM posts WHERE slug = ?')
+      .bind(slug)
+      .first<{ id: number; slug: string; revision: number; category: string | null }>()
+    return row ?? null
+  }
+  return getPostBySlug(db, slug, undefined, { includeUnpublished: true })
+}
 
 // 获取单篇文章（编辑用）
 export async function GET(req: NextRequest, { params }: Ctx) {
@@ -43,7 +57,7 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   if (!route.ok) return route.response
   const { env, db, ctx } = route
 
-  const post = await getPostBySlug(db, slug, undefined, { includeUnpublished: true })
+  const post = await loadPostWriteMeta(db, slug)
   if (!post) return jsonError('文章不存在', 404)
 
   try {
@@ -113,7 +127,11 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
     } catch (cacheErr) {
       console.warn('Cache invalidation failed:', cacheErr)
     }
-    revalidatePublicTags(PUBLIC_CACHE_TAGS.posts)
+    revalidatePublicTags(
+      PUBLIC_CACHE_TAGS.posts,
+      postCacheTag(slug),
+      ...(nextSlug && nextSlug !== slug ? [postCacheTag(nextSlug)] : []),
+    )
 
     await enqueueBackgroundJob(
       env,
@@ -149,12 +167,12 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
   const { env, db, ctx } = route
 
   try {
-    const post = await getPostBySlug(db, slug, undefined, { includeUnpublished: true })
+    const post = await loadPostWriteMeta(db, slug)
     if (!post) {
       return jsonError('文章不存在', 404)
     }
 
-    await deletePost(db, slug)
+    await deletePost(db, slug, post.category)
 
     // 清除 KV 缓存（失败不影响删除结果）
     try {
@@ -162,7 +180,7 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
     } catch (cacheErr) {
       console.warn('Cache invalidation failed:', cacheErr)
     }
-    revalidatePublicTags(PUBLIC_CACHE_TAGS.posts)
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.posts, postCacheTag(slug))
 
     await enqueueBackgroundJob(
       env,

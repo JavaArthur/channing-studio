@@ -2,8 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
 import { isAdminAuthenticated, COOKIE_NAME, generateApiToken } from '@/lib/admin-auth'
 
-// 确保 api_tokens 表存在
+const ensuredTokensTableDbs = new WeakSet<D1Database>()
+
+function isMissingTokensTableError(error: unknown): boolean {
+  return error instanceof Error && /no such table:\s*api_tokens/i.test(error.message)
+}
+
+// 仅在缺失表时按 isolate 兜底建表一次，避免每次请求执行 DDL
 async function ensureTokensTable(db: D1Database) {
+  if (ensuredTokensTableDbs.has(db)) return
   try {
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS api_tokens (
@@ -15,6 +22,7 @@ async function ensureTokensTable(db: D1Database) {
         is_active INTEGER DEFAULT 1
       )
     `).run()
+    ensuredTokensTableDbs.add(db)
   } catch { /* table already exists */ }
 }
 
@@ -35,13 +43,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: '数据库未配置' }, { status: 500 })
   }
 
-  await ensureTokensTable(env.DB)
-
-  const { results } = await env.DB
-    .prepare(`SELECT id, name, created_at, last_used_at, is_active,
+  const queryTokens = () =>
+    env.DB!.prepare(
+      `SELECT id, name, created_at, last_used_at, is_active,
               substr(token, 1, 10) || '...' as token_preview
-              FROM api_tokens ORDER BY created_at DESC`)
-    .all()
+       FROM api_tokens ORDER BY created_at DESC`,
+    ).all()
+
+  let results: unknown[]
+  try {
+    results = (await queryTokens()).results
+    ensuredTokensTableDbs.add(env.DB)
+  } catch (error) {
+    if (!isMissingTokensTableError(error)) throw error
+    await ensureTokensTable(env.DB)
+    results = (await queryTokens()).results
+  }
 
   return NextResponse.json({ tokens: results })
 }
@@ -57,8 +74,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: '数据库未配置' }, { status: 500 })
   }
 
-  await ensureTokensTable(env.DB)
-
   const { name } = (await req.json()) as { name?: string }
   if (!name || typeof name !== 'string' || !name.trim()) {
     return NextResponse.json({ error: '请输入 Token 名称' }, { status: 400 })
@@ -66,10 +81,19 @@ export async function POST(req: NextRequest) {
 
   const token = generateApiToken()
 
-  await env.DB
-    .prepare('INSERT INTO api_tokens (token, name) VALUES (?, ?)')
-    .bind(token, name.trim())
-    .run()
+  const insertToken = () =>
+    env.DB!.prepare('INSERT INTO api_tokens (token, name) VALUES (?, ?)')
+      .bind(token, name.trim())
+      .run()
+
+  try {
+    await insertToken()
+    ensuredTokensTableDbs.add(env.DB)
+  } catch (error) {
+    if (!isMissingTokensTableError(error)) throw error
+    await ensureTokensTable(env.DB)
+    await insertToken()
+  }
 
   // 创建时返回完整 token（仅此一次）
   return NextResponse.json({ success: true, token, name: name.trim() })

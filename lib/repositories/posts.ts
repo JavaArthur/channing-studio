@@ -118,6 +118,49 @@ export async function getPostBySlug(
   return result
 }
 
+/** Lightweight public post projection without content/html for related-post scoring. */
+export async function getPostPublicMetaBySlug(
+  db: Database,
+  slug: string,
+): Promise<PostWithTags | null> {
+  await ensureSchema(db)
+  const post = await db
+    .prepare(
+      `SELECT id, slug, title, '' AS content, '' AS html, description, category, tags,
+              status, password, is_pinned, is_hidden, cover_image, kind, source_url,
+              deleted_at, published_at, updated_at, view_count
+       FROM posts
+       WHERE slug = ? AND status = 'published' AND deleted_at IS NULL AND is_hidden = 0`,
+    )
+    .bind(slug)
+    .first<Post>()
+
+  if (!post) return null
+  return mapPostWithTags(post)
+}
+
+/** Lightweight projection for sitemap.xml (avoids fetching title/description/tags/cover_image). */
+export async function getSitemapPosts(
+  db: Database,
+  limit = 1000,
+): Promise<Array<{ slug: string; published_at: number; updated_at: number }>> {
+  await ensureSchema(db)
+  const { results } = await db
+    .prepare(
+      `SELECT slug, published_at, updated_at
+       FROM posts
+       WHERE status = 'published'
+         AND deleted_at IS NULL
+         AND password IS NULL
+         AND is_hidden = 0
+       ORDER BY is_pinned DESC, published_at DESC
+       LIMIT ?`,
+    )
+    .bind(limit)
+    .all<{ slug: string; published_at: number; updated_at: number }>()
+  return results
+}
+
 export async function getPostAiSnapshot(
   db: Database,
   id: number,
@@ -350,14 +393,14 @@ export async function updatePost(
   if (expectedRevision !== undefined && !result.meta.changes) throw new Error('REVISION_CONFLICT')
 
   if (data.category !== undefined && oldCategory !== null && oldCategory !== data.category) {
-    await db
-      .prepare('UPDATE categories SET post_count = post_count - 1 WHERE name = ?')
-      .bind(oldCategory)
-      .run()
-    await db
-      .prepare('UPDATE categories SET post_count = post_count + 1 WHERE name = ?')
-      .bind(data.category)
-      .run()
+    await db.batch([
+      db
+        .prepare('UPDATE categories SET post_count = post_count - 1 WHERE name = ?')
+        .bind(oldCategory),
+      db
+        .prepare('UPDATE categories SET post_count = post_count + 1 WHERE name = ?')
+        .bind(data.category),
+    ])
   }
 }
 
@@ -370,19 +413,29 @@ export async function incrementViewCount(db: Database, slug: string): Promise<vo
 }
 
 // 删除文章
-export async function deletePost(db: Database, slug: string): Promise<void> {
-  const post = await db
-    .prepare('SELECT category FROM posts WHERE slug = ?')
-    .bind(slug)
-    .first<PostCategoryRow>()
+export async function deletePost(
+  db: Database,
+  slug: string,
+  knownCategory?: string | null,
+): Promise<void> {
+  let category = knownCategory
+  if (category === undefined) {
+    const post = await db
+      .prepare('SELECT category FROM posts WHERE slug = ?')
+      .bind(slug)
+      .first<PostCategoryRow>()
+    category = post?.category ?? null
+  }
 
-  await db.prepare('DELETE FROM posts WHERE slug = ?').bind(slug).run()
-
-  if (post?.category) {
-    await db
-      .prepare('UPDATE categories SET post_count = post_count - 1 WHERE name = ?')
-      .bind(post.category)
-      .run()
+  if (category) {
+    await db.batch([
+      db.prepare('DELETE FROM posts WHERE slug = ?').bind(slug),
+      db
+        .prepare('UPDATE categories SET post_count = post_count - 1 WHERE name = ?')
+        .bind(category),
+    ])
+  } else {
+    await db.prepare('DELETE FROM posts WHERE slug = ?').bind(slug).run()
   }
 }
 

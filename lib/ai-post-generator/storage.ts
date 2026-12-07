@@ -157,35 +157,228 @@ async function ensureAiPostGeneratorsTable(db: D1Database) {
   }
 }
 
+const ensuredAiGeneratorDbs = new WeakSet<D1Database>()
+const ensuringAiGeneratorDbs = new WeakMap<D1Database, Promise<void>>()
+
+function rowNeedsSync(
+  existing: Pick<
+    AiPostGeneratorRow,
+    'target_key' | 'label' | 'description' | 'prompt' | 'provider_mode' | 'workers_model' | 'temperature' | 'max_tokens' | 'aspect_ratio' | 'resolution' | 'is_enabled' | 'is_builtin'
+  >,
+  seed: (typeof DEFAULT_GENERATORS)[number],
+): { needsUpdate: boolean; nextPrompt: string } {
+  const shouldSyncBuiltinPrompt = existing.is_builtin === 1 && (
+    !existing.prompt?.trim()
+    || (LEGACY_PROMPT_VARIANTS[seed.target_key] || []).includes(existing.prompt)
+  )
+  const needsUpdate = Boolean(
+    shouldSyncBuiltinPrompt
+    || !existing.label?.trim()
+    || !existing.description?.trim()
+    || !existing.workers_model?.trim()
+    || !existing.provider_mode?.trim()
+    || !existing.aspect_ratio?.trim()
+    || !existing.resolution?.trim()
+    || existing.temperature == null
+    || existing.temperature <= 0
+    || existing.max_tokens == null
+    || existing.max_tokens <= 0
+    || existing.is_enabled == null
+    || existing.is_builtin == null,
+  )
+  return {
+    needsUpdate,
+    nextPrompt: shouldSyncBuiltinPrompt ? seed.prompt : existing.prompt,
+  }
+}
+
+async function syncBuiltinGenerators(
+  db: D1Database,
+  existingRows: AiPostGeneratorRow[],
+): Promise<void> {
+  const byKey = new Map(existingRows.map((row) => [row.target_key, row]))
+  const statements: D1PreparedStatement[] = []
+
+  for (const seed of DEFAULT_GENERATORS) {
+    const existing = byKey.get(seed.target_key)
+    if (existing?.id) {
+      const { needsUpdate, nextPrompt } = rowNeedsSync(existing, seed)
+      if (!needsUpdate) continue
+
+      statements.push(
+        db.prepare(`
+          UPDATE ai_post_generators
+          SET label = COALESCE(NULLIF(label, ''), ?),
+              description = COALESCE(NULLIF(description, ''), ?),
+              prompt = ?,
+              workers_model = COALESCE(NULLIF(workers_model, ''), ?),
+              provider_mode = COALESCE(NULLIF(provider_mode, ''), ?),
+              aspect_ratio = COALESCE(NULLIF(aspect_ratio, ''), ?),
+              resolution = COALESCE(NULLIF(resolution, ''), ?),
+              temperature = CASE WHEN temperature IS NULL OR temperature <= 0 THEN ? ELSE temperature END,
+              max_tokens = CASE WHEN max_tokens IS NULL OR max_tokens <= 0 THEN ? ELSE max_tokens END,
+              is_enabled = COALESCE(is_enabled, 1),
+              is_builtin = COALESCE(is_builtin, 1),
+              updated_at = strftime('%s', 'now')
+          WHERE id = ?
+        `).bind(
+          seed.label,
+          seed.description,
+          nextPrompt,
+          seed.workers_model,
+          seed.provider_mode,
+          seed.aspect_ratio,
+          seed.resolution,
+          seed.temperature,
+          seed.max_tokens,
+          existing.id,
+        ),
+      )
+      continue
+    }
+
+    statements.push(
+      db.prepare(`
+        INSERT OR IGNORE INTO ai_post_generators (
+          target_key, label, description, prompt, provider_mode,
+          text_profile_id, image_profile_id, workers_model, temperature, max_tokens,
+          aspect_ratio, resolution, is_enabled, is_builtin, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%s', 'now'), strftime('%s', 'now'))
+      `).bind(
+        seed.target_key,
+        seed.label,
+        seed.description,
+        seed.prompt,
+        seed.provider_mode,
+        seed.text_profile_id,
+        seed.image_profile_id,
+        seed.workers_model,
+        seed.temperature,
+        seed.max_tokens,
+        seed.aspect_ratio,
+        seed.resolution,
+        seed.is_enabled,
+        seed.is_builtin,
+      ),
+    )
+  }
+
+  if (statements.length > 0) {
+    await db.batch(statements)
+  }
+}
+
 export async function ensureAiPostGeneratorInfrastructure(
   db: D1Database,
   env?: Partial<CloudflareEnv> | null,
 ) {
-  const secret = resolveAiConfigSecret(env as unknown as Record<string, unknown> | undefined)
-  await ensureAiConfigInfrastructure(db, secret)
-  await ensureAiImageConfigInfrastructure(db)
-  await ensureAiPostGeneratorsTable(db)
+  if (ensuredAiGeneratorDbs.has(db)) return
 
-  const [defaultTextProfileId, defaultImageProfileId] = await Promise.all([
-    ensureDefaultProfileId(db),
-    ensureDefaultImageProfileId(db),
-  ])
+  const inFlight = ensuringAiGeneratorDbs.get(db)
+  if (inFlight) return inFlight
 
-  if (defaultTextProfileId) {
-    await db.prepare(`
-      UPDATE ai_post_generators
-      SET text_profile_id = ?
-      WHERE target_key IN ('summary', 'tags', 'slug') AND text_profile_id IS NULL
-    `).bind(defaultTextProfileId).run()
-  }
+  const task = (async () => {
+    const secret = resolveAiConfigSecret(env as unknown as Record<string, unknown> | undefined)
+    await Promise.all([
+      ensureAiConfigInfrastructure(db, secret),
+      ensureAiImageConfigInfrastructure(db),
+    ])
 
-  if (defaultImageProfileId) {
-    await db.prepare(`
-      UPDATE ai_post_generators
-      SET image_profile_id = ?
-      WHERE target_key = 'cover' AND image_profile_id IS NULL
-    `).bind(defaultImageProfileId).run()
-  }
+    try {
+      const [genResult, textDefaultResult, imageDefaultResult] = (await db.batch([
+        db.prepare(`
+          SELECT id, target_key, label, description, prompt, provider_mode,
+                 text_profile_id, image_profile_id, workers_model, temperature,
+                 max_tokens, aspect_ratio, resolution, is_enabled, is_builtin
+          FROM ai_post_generators
+        `),
+        db.prepare('SELECT id FROM ai_provider_profiles WHERE is_default = 1 ORDER BY id ASC LIMIT 1'),
+        db.prepare('SELECT id FROM ai_image_provider_profiles WHERE is_default = 1 ORDER BY id ASC LIMIT 1'),
+      ])) as Array<{ results?: unknown[] }>
+
+      const rows = (genResult.results || []) as unknown as AiPostGeneratorRow[]
+      const defaultTextProfileId = ((textDefaultResult.results || [])[0] as { id?: number } | undefined)?.id ?? null
+      const defaultImageProfileId = ((imageDefaultResult.results || [])[0] as { id?: number } | undefined)?.id ?? null
+
+      await syncBuiltinGenerators(db, rows)
+
+      const needsTextBind = Boolean(defaultTextProfileId) && (
+        rows.length < DEFAULT_GENERATORS.length
+        || rows.some((row) => ['summary', 'tags', 'slug'].includes(row.target_key) && row.text_profile_id == null)
+      )
+      const needsImageBind = Boolean(defaultImageProfileId) && (
+        rows.length < DEFAULT_GENERATORS.length
+        || rows.some((row) => row.target_key === 'cover' && row.image_profile_id == null)
+      )
+
+      const bindStatements: D1PreparedStatement[] = []
+      if (needsTextBind && defaultTextProfileId) {
+        bindStatements.push(
+          db.prepare(`
+            UPDATE ai_post_generators
+            SET text_profile_id = ?
+            WHERE target_key IN ('summary', 'tags', 'slug') AND text_profile_id IS NULL
+          `).bind(defaultTextProfileId),
+        )
+      }
+      if (needsImageBind && defaultImageProfileId) {
+        bindStatements.push(
+          db.prepare(`
+            UPDATE ai_post_generators
+            SET image_profile_id = ?
+            WHERE target_key = 'cover' AND image_profile_id IS NULL
+          `).bind(defaultImageProfileId),
+        )
+      }
+      if (bindStatements.length > 0) {
+        await db.batch(bindStatements)
+      }
+
+      ensuredAiGeneratorDbs.add(db)
+      return
+    } catch {
+      // Missing table or column on an unmigrated database: fall back to one-time full setup.
+    }
+
+    await ensureAiPostGeneratorsTable(db)
+
+    const [defaultTextProfileId, defaultImageProfileId] = await Promise.all([
+      ensureDefaultProfileId(db),
+      ensureDefaultImageProfileId(db),
+    ])
+
+    const bindStatements: D1PreparedStatement[] = []
+    if (defaultTextProfileId) {
+      bindStatements.push(
+        db.prepare(`
+          UPDATE ai_post_generators
+          SET text_profile_id = ?
+          WHERE target_key IN ('summary', 'tags', 'slug') AND text_profile_id IS NULL
+        `).bind(defaultTextProfileId),
+      )
+    }
+
+    if (defaultImageProfileId) {
+      bindStatements.push(
+        db.prepare(`
+          UPDATE ai_post_generators
+          SET image_profile_id = ?
+          WHERE target_key = 'cover' AND image_profile_id IS NULL
+        `).bind(defaultImageProfileId),
+      )
+    }
+
+    if (bindStatements.length > 0) {
+      await db.batch(bindStatements)
+    }
+
+    ensuredAiGeneratorDbs.add(db)
+  })().finally(() => {
+    ensuringAiGeneratorDbs.delete(db)
+  })
+
+  ensuringAiGeneratorDbs.set(db, task)
+  return task
 }
 
 export async function listAiPostGenerators(

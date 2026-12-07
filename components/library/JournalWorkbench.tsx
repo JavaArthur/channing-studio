@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useRef, useState, useTransition } from 'react'
@@ -13,9 +14,29 @@ import {
   type JournalKind,
 } from '@/lib/library/journal'
 import { buildHandoff, type LibraryItem } from '@/lib/library/types'
-import { LibraryDetail } from './LibraryDetail'
-import { JournalCapture } from './JournalCapture'
 import { copyText, type Collection } from './client'
+
+const LibraryDetail = dynamic(
+  () => import('./LibraryDetail').then((mod) => ({ default: mod.LibraryDetail })),
+  {
+    loading: () => (
+      <p role="status" className="journal-inline-status">
+        正在载入详情…
+      </p>
+    ),
+  },
+)
+
+const JournalCapture = dynamic(
+  () => import('./JournalCapture').then((mod) => ({ default: mod.JournalCapture })),
+  {
+    loading: () => (
+      <p role="status" className="journal-inline-status">
+        正在打开记录窗口…
+      </p>
+    ),
+  },
+)
 
 type Props = {
   items: LibraryItem[]
@@ -33,13 +54,15 @@ type Props = {
   today?: string
 }
 
+const ENTRY_TIME_FORMATTER = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
 function formatEntryTime(seconds: number) {
-  return new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(seconds * 1000)
+  return ENTRY_TIME_FORMATTER.format(seconds * 1000)
 }
 
 export function JournalWorkbench(props: Props) {

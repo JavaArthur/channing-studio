@@ -97,8 +97,13 @@ function isUniqueSlugError(error: unknown) {
   return error instanceof Error && /UNIQUE constraint failed: portfolio_projects\.slug/.test(error.message)
 }
 
+const PORTFOLIO_COLUMNS =
+  'id, slug, title, summary, status, tags, site_url, repo_url, repo_public, links, local_path, is_pinned, sort_order, published_payload, published_at, updated_at'
+
 export async function listPortfolioProjects(db: Database): Promise<PortfolioProject[]> {
-  const { results } = await db.prepare(`SELECT * FROM portfolio_projects ${ORDER}`).all<PortfolioRow>()
+  const { results } = await db
+    .prepare(`SELECT ${PORTFOLIO_COLUMNS} FROM portfolio_projects ${ORDER}`)
+    .all<PortfolioRow>()
   return results.map(mapRow)
 }
 

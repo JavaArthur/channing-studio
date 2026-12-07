@@ -101,10 +101,13 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: '缺少排序数据' }, { status: 400 })
   }
 
-  for (const item of body.items) {
-    await db.prepare("UPDATE ai_actions SET sort_order = ?, updated_at = strftime('%s', 'now') WHERE id = ?")
-      .bind(item.sort_order, item.id).run()
-  }
+  await db.batch(
+    body.items.map((item) =>
+      db
+        .prepare("UPDATE ai_actions SET sort_order = ?, updated_at = strftime('%s', 'now') WHERE id = ?")
+        .bind(item.sort_order, item.id),
+    ),
+  )
 
   return NextResponse.json({ success: true })
 }

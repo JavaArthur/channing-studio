@@ -72,13 +72,25 @@ export async function constantTimeEqual(a: string, b: string): Promise<boolean> 
   return diff === 0
 }
 
+let cachedSessionKey = ''
+let cachedSessionToken = ''
+
 /**
  * 生成会话 token（HMAC-SHA256 using salt as key and password as message）
- * 同一实例永远返回相同值，可安全用于 cookie 比对
+ * 同一实例在密码与盐不变时复用派生结果，任一配置变更自动失效，仍保留常量时间比对
  */
 export async function getSessionToken(): Promise<string> {
   const { password, salt } = await getAdminAuthConfig()
-  if (!password || !salt) return ''
+  if (!password || !salt) {
+    cachedSessionKey = ''
+    cachedSessionToken = ''
+    return ''
+  }
+
+  const cacheKey = `${salt.length}:${salt}\0${password}`
+  if (cachedSessionKey === cacheKey && cachedSessionToken) {
+    return cachedSessionToken
+  }
 
   const encoder = new TextEncoder()
   const key = await crypto.subtle.importKey(
@@ -90,7 +102,11 @@ export async function getSessionToken(): Promise<string> {
   )
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(password))
   const hashArray = Array.from(new Uint8Array(signature))
-  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
+  const token = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
+
+  cachedSessionKey = cacheKey
+  cachedSessionToken = token
+  return token
 }
 
 /** 校验密码是否正确（常量时间比对） */

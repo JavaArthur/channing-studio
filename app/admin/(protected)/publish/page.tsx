@@ -1,7 +1,6 @@
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
-import { getPublicationSummary } from '@/lib/repositories/library'
-import { DEFAULT_HOME_MODULES, DEFAULT_STUDIO_CONTENT } from '@/lib/studio-content'
-import { getStudioContent } from '@/lib/studio-settings'
+import { getAdminPublishHubData } from '@/lib/repositories/admin-dashboard'
+import { DEFAULT_HOME_MODULES } from '@/lib/studio-content'
 import Link from 'next/link'
 import {
   ArrowUpRight,
@@ -54,14 +53,9 @@ const links = [
 
 export default async function Page() {
   const env = await getAppCloudflareEnv()
-  const [stats, studio] = env.DB
-    ? await Promise.all([
-        getPublicationSummary(env.DB).catch(() => null),
-        getStudioContent(env.DB).catch(() => DEFAULT_STUDIO_CONTENT),
-      ])
-    : [null, DEFAULT_STUDIO_CONTENT]
-
-  const modules = studio.homeModules ?? DEFAULT_HOME_MODULES
+  const hub = env.DB ? await getAdminPublishHubData(env.DB).catch(() => null) : null
+  const stats = hub
+  const modules = hub?.homeModules ?? DEFAULT_HOME_MODULES
   const activeModules = [
     modules.featuredEssay,
     modules.writing,

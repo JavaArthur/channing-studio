@@ -54,15 +54,31 @@ export function ContentOperationsManager({ kind }: { kind: 'text' | 'image' | 'g
   const load = useCallback(async () => {
     setError('')
     try {
-      const [data, text, image] = await Promise.all([
+      if (kind === 'generators') {
+        const [data, text, image, statusData] = await Promise.all([
+          request(endpoint),
+          request('/api/admin/ai-provider'),
+          request('/api/admin/ai-image-provider'),
+          request('/api/admin/model-status?kind=generators'),
+        ])
+        setItems(data.generators)
+        setTextProfiles(text.profiles || [])
+        setImageProfiles(image.profiles || [])
+        setAvailability(statusData)
+        return
+      }
+
+      const [data, providerData] = await Promise.all([
         request(endpoint),
-        request('/api/admin/ai-provider'),
-        request('/api/admin/ai-image-provider'),
+        request(kind === 'image' ? '/api/admin/ai-image-provider' : '/api/admin/ai-provider'),
       ])
-      const rows = kind === 'generators' ? data.generators : data.actions
+      const rows = data.actions as Operation[]
       setItems(rows)
-      setTextProfiles(text.profiles || [])
-      setImageProfiles(image.profiles || [])
+      if (kind === 'image') {
+        setImageProfiles(providerData.profiles || [])
+      } else {
+        setTextProfiles(providerData.profiles || [])
+      }
       setAvailability(
         await request(
           `/api/admin/model-status?kind=${kind}&ids=${rows.map((r: Operation) => r.profile_id || 0).join(',')}`,

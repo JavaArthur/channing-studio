@@ -1,3 +1,4 @@
+import '@/styles/operations.css'
 import { notFound, redirect } from 'next/navigation'
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
 import { BrainApiError } from '@/lib/agent-brain/validation'
@@ -19,22 +20,48 @@ export default async function Page({ searchParams }: { searchParams: Promise<Lib
   const page = Math.max(1, Math.min(10000, Number.parseInt(value('page')) || 1))
   const env = await getAppCloudflareEnv()
   if (!env.DB) return <p role="alert">数据库未连接，请检查环境配置。</p>
+
+  const itemId = value('item')
+  const hasExplicitAccount = Object.hasOwn(X_ACCOUNTS, value('account_id'))
+
   let selected = null
-  if (value('item')) {
-    try {
-      selected = await getXDraft(env.DB, value('item'))
-    } catch (error) {
-      if (error instanceof BrainApiError && [400, 404].includes(error.status)) notFound()
-      throw error
-    }
-    // Old links carry only an ID. Resolve its account and status before rendering the workspace.
+  let data: Awaited<ReturnType<typeof listXDrafts>>
+
+  if (itemId && hasExplicitAccount) {
+    // Common path: clicking from the queue carries account_id + status; fetch draft and list in parallel.
+    const [draftResult, listResult] = await Promise.all([
+      getXDraft(env.DB, itemId).catch((error) => {
+        if (error instanceof BrainApiError && [400, 404].includes(error.status)) return 'NOT_FOUND' as const
+        throw error
+      }),
+      listXDrafts(env.DB, { account_id: account, status, q, page }),
+    ])
+    if (draftResult === 'NOT_FOUND') notFound()
+    selected = draftResult
     if (value('account_id') !== selected.account_id || status !== selected.status) {
       redirect(
         `/admin/operations?${new URLSearchParams({ account_id: selected.account_id, status: selected.status, item: selected.id, ...(q ? { q } : {}) })}`,
       )
     }
+    data = listResult
+  } else {
+    if (itemId) {
+      try {
+        selected = await getXDraft(env.DB, itemId)
+      } catch (error) {
+        if (error instanceof BrainApiError && [400, 404].includes(error.status)) notFound()
+        throw error
+      }
+      // Old links carry only an ID. Resolve its account and status before rendering the workspace.
+      if (value('account_id') !== selected.account_id || status !== selected.status) {
+        redirect(
+          `/admin/operations?${new URLSearchParams({ account_id: selected.account_id, status: selected.status, item: selected.id, ...(q ? { q } : {}) })}`,
+        )
+      }
+    }
+    data = await listXDrafts(env.DB, { account_id: account, status, q, page })
   }
-  const data = await listXDrafts(env.DB, { account_id: account, status, q, page })
+
   return (
     <OperationsBoard {...data} account={account} status={status} query={q} selected={selected} />
   )

@@ -365,7 +365,26 @@ async function migrateLegacyConfigIfNeeded(db: D1Database, secret: string): Prom
   ).run()
 }
 
-export async function ensureAiConfigInfrastructure(db: D1Database, secret: string): Promise<void> {
+const ensuredAiConfigDbs = new WeakSet<D1Database>()
+const ensuringAiConfigDbs = new WeakMap<D1Database, Promise<void>>()
+
+async function seedDefaultAiActions(db: D1Database): Promise<void> {
+  const statements = DEFAULT_ACTIONS.map((seed) =>
+    db.prepare(
+      'INSERT OR IGNORE INTO ai_actions (action_key, label, description, prompt, temperature, sort_order, is_builtin) VALUES (?, ?, ?, ?, ?, ?, 1)'
+    ).bind(
+      seed.action_key,
+      seed.label,
+      seed.description,
+      seed.prompt,
+      seed.temperature,
+      seed.sort_order,
+    ),
+  )
+  await db.batch(statements)
+}
+
+async function runFullAiConfigSetup(db: D1Database, secret: string): Promise<void> {
   await ensureAiProviderProfilesTable(db)
   await ensureAiActionsTable(db)
   await migrateLegacyConfigIfNeeded(db, secret)
@@ -374,6 +393,62 @@ export async function ensureAiConfigInfrastructure(db: D1Database, secret: strin
   if (defaultProfileId) {
     await db.prepare('UPDATE ai_actions SET profile_id = ? WHERE profile_id IS NULL').bind(defaultProfileId).run()
   }
+}
+
+export async function ensureAiConfigInfrastructure(db: D1Database, secret: string): Promise<void> {
+  if (ensuredAiConfigDbs.has(db)) return
+
+  const inFlight = ensuringAiConfigDbs.get(db)
+  if (inFlight) return inFlight
+
+  const task = (async () => {
+    try {
+      const probe = await db.prepare(`
+        SELECT
+          (SELECT COUNT(*) FROM ai_actions) AS action_count,
+          (SELECT COUNT(*) FROM ai_provider_profiles) AS profile_count,
+          (SELECT id FROM ai_provider_profiles WHERE is_default = 1 ORDER BY id ASC LIMIT 1) AS default_profile_id,
+          (SELECT COUNT(*) FROM ai_actions WHERE profile_id IS NULL) AS unbound_actions,
+          (SELECT 1 FROM site_settings WHERE key = 'ai_provider_config' LIMIT 1) AS has_legacy
+      `).first<{
+        action_count: number
+        profile_count: number
+        default_profile_id: number | null
+        unbound_actions: number
+        has_legacy: number | null
+      }>()
+
+      if (probe) {
+        if ((probe.action_count ?? 0) === 0) {
+          await seedDefaultAiActions(db)
+        }
+        let profileCount = probe.profile_count ?? 0
+        let defaultProfileId = probe.default_profile_id ?? null
+        if (profileCount === 0 && probe.has_legacy) {
+          await migrateLegacyConfigIfNeeded(db, secret)
+          defaultProfileId = await ensureDefaultProfileId(db)
+          profileCount = defaultProfileId ? 1 : 0
+        } else if (profileCount > 0 && !defaultProfileId) {
+          defaultProfileId = await ensureDefaultProfileId(db)
+        }
+        if (defaultProfileId && ((probe.unbound_actions ?? 0) > 0 || (probe.action_count ?? 0) === 0)) {
+          await db.prepare('UPDATE ai_actions SET profile_id = ? WHERE profile_id IS NULL').bind(defaultProfileId).run()
+        }
+        ensuredAiConfigDbs.add(db)
+        return
+      }
+    } catch {
+      // Missing table or column on an unmigrated database: fall back to one-time full setup.
+    }
+
+    await runFullAiConfigSetup(db, secret)
+    ensuredAiConfigDbs.add(db)
+  })().finally(() => {
+    ensuringAiConfigDbs.delete(db)
+  })
+
+  ensuringAiConfigDbs.set(db, task)
+  return task
 }
 
 export async function resolveAiProfileConfig(

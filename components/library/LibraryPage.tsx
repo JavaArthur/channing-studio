@@ -5,7 +5,9 @@ import { renderLibraryMarkdown } from '@/lib/library/markdown'
 import { libraryKinds, type LibraryItem, type LibraryQuery } from '@/lib/library/types'
 import { BrainApiError } from '@/lib/agent-brain/validation'
 import { LibraryBrowser } from './LibraryBrowser'
+
 export type LibraryParams = Record<string, string | string[] | undefined>
+
 export async function LibraryPage({
   params,
   defaults = {},
@@ -18,11 +20,23 @@ export async function LibraryPage({
   const reference = get('item')
   if (rawKind === 'inspiration' || reference.startsWith('inspiration:')) {
     const query = new URLSearchParams()
-    if (reference.startsWith('inspiration:')) query.set('item', reference.slice('inspiration:'.length))
+    if (reference.startsWith('inspiration:'))
+      query.set('item', reference.slice('inspiration:'.length))
     if (get('q')) query.set('q', get('q'))
     if (get('archived') === '1') query.set('status', 'discarded')
     redirect(`/admin/operations?${query}`)
   }
+
+  // Validate item reference before issuing any DB queries.
+  let itemRef: { kind: LibraryItem['kind']; id: string } | null = null
+  const split = reference.indexOf(':')
+  if (split > 0) {
+    const itemKind = reference.slice(0, split)
+    const id = reference.slice(split + 1)
+    if (!(libraryKinds as readonly string[]).includes(itemKind) || id.length > 200) notFound()
+    itemRef = { kind: itemKind as LibraryItem['kind'], id }
+  }
+
   const kind = [...libraryKinds, 'article'].includes(rawKind)
     ? (rawKind as LibraryQuery['kind'])
     : defaults.kind
@@ -44,26 +58,28 @@ export async function LibraryPage({
     page: Math.max(1, Math.min(10000, parseInt(get('page')) || 1)),
     limit: 30,
   }
+
   const env = await getAppCloudflareEnv()
   if (!env.DB) return <p role="alert">数据库未连接，请检查环境配置。</p>
-  const [data, collections] = await Promise.all([
+
+  const [data, collections, selectedResult] = await Promise.all([
     searchLibrary(env.DB, query),
     listCollections(env.DB),
+    itemRef
+      ? getLibraryItem(env.DB, itemRef.kind, itemRef.id)
+          .then((item) => ({ found: true as const, item }))
+          .catch((error) => {
+            if (error instanceof BrainApiError && error.status === 404) {
+              return { found: false as const, item: null }
+            }
+            throw error
+          })
+      : Promise.resolve({ found: true as const, item: null }),
   ])
-  let selected: LibraryItem | null = null
-  const ref = get('item')
-  const split = ref.indexOf(':')
-  if (split > 0) {
-    const itemKind = ref.slice(0, split)
-    const id = ref.slice(split + 1)
-    if (!(libraryKinds as readonly string[]).includes(itemKind) || id.length > 200) notFound()
-    try {
-      selected = await getLibraryItem(env.DB, itemKind as LibraryItem['kind'], id)
-    } catch (error) {
-      if (error instanceof BrainApiError && error.status === 404) notFound()
-      throw error
-    }
-  }
+
+  if (!selectedResult.found) notFound()
+  const selected = selectedResult.item
+
   return (
     <LibraryBrowser
       items={data.items}

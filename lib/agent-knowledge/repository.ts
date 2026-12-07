@@ -30,39 +30,43 @@ export async function createAgentRun(db: D1Database, input: AgentRunStartInput):
 }
 
 export async function getAgentState(db: D1Database, startDate: string, endDate: string) {
-  const [itemsResult, lastSuccessful, blocked] = await Promise.all([
+  const [itemsResult, lastSuccessfulResult, blockedResult] = (await db.batch([
     db.prepare(`
       SELECT source_id, source_updated_at, content_hash, decision
       FROM agent_source_items
       WHERE substr(source_updated_at, 1, 10) BETWEEN ? AND ?
       ORDER BY source_updated_at ASC
-    `).bind(startDate, endDate).all<{
-      source_id: string
-      source_updated_at: string
-      content_hash: string
-      decision: string
-    }>(),
+    `).bind(startDate, endDate),
     db.prepare(`
       SELECT finished_at FROM agent_sync_runs
       WHERE status = 'succeeded'
       ORDER BY finished_at DESC LIMIT 1
-    `).first<{ finished_at: number }>(),
+    `),
     db.prepare(`
       SELECT id, mode, status, error_code, error_message, snapshot_json, finished_at
       FROM agent_sync_runs
       WHERE status IN ('blocked', 'failed')
       ORDER BY COALESCE(finished_at, started_at) DESC LIMIT 1
-    `).first<Record<string, unknown>>(),
-  ])
+    `),
+  ])) as Array<{ results?: unknown[] }>
+
+  const items = (itemsResult.results || []) as Array<{
+    source_id: string
+    source_updated_at: string
+    content_hash: string
+    decision: string
+  }>
+  const lastSuccessful = (lastSuccessfulResult.results?.[0] ?? null) as { finished_at: number } | null
+  const blocked = (blockedResult.results?.[0] ?? null) as Record<string, unknown> | null
 
   return {
     lastSuccessfulAt: lastSuccessful?.finished_at ?? null,
-    items: itemsResult.results.map((item) => ({
+    items: items.map((item) => ({
       sourceId: item.source_id,
       sourceUpdatedAt: item.source_updated_at,
       contentHash: item.content_hash,
     })),
-    pendingSourceIds: itemsResult.results
+    pendingSourceIds: items
       .filter((item) => item.decision === 'candidate' || item.decision === 'blocked')
       .map((item) => item.source_id),
     blocked: blocked ? {
@@ -295,34 +299,43 @@ export async function getKnowledgeDashboardData(db: D1Database): Promise<{
   shanghaiWeekStart.setUTCHours(0, 0, 0, 0)
   const weekStartSeconds = Math.floor((shanghaiWeekStart.getTime() - shanghaiOffsetMs) / 1000)
 
-  const [runRow, sourceRows, artifactRows, runMetricRow, artifactMetricRow] = await Promise.all([
+  const [runRes, sourceRes, artifactRes, runMetricRes, artifactMetricRes] = (await db.batch([
     db.prepare(`
       SELECT * FROM agent_sync_runs
       ORDER BY started_at DESC LIMIT 1
-    `).first<Record<string, unknown>>(),
+    `),
     db.prepare(`
       SELECT * FROM agent_source_items
       WHERE last_seen_at >= ?
       ORDER BY last_seen_at DESC LIMIT 200
-    `).bind(weekStartSeconds).all<Record<string, unknown>>(),
+    `).bind(weekStartSeconds),
     db.prepare(`
       SELECT * FROM knowledge_artifacts
       WHERE status <> 'archived'
       ORDER BY updated_at DESC LIMIT 30
-    `).all<Record<string, unknown>>(),
+    `),
     db.prepare(`
       SELECT COALESCE(sum(discovered_count), 0) AS checked_count
       FROM agent_sync_runs
       WHERE status = 'succeeded' AND finished_at >= ?
-    `).bind(weekStartSeconds).first<{ checked_count: number }>(),
+    `).bind(weekStartSeconds),
     db.prepare(`
       SELECT
         sum(CASE WHEN type = 'knowledge' AND status = 'active' THEN 1 ELSE 0 END) AS knowledge_count,
         sum(CASE WHEN type = 'published' AND status = 'active' THEN 1 ELSE 0 END) AS published_count
       FROM knowledge_artifacts
       WHERE updated_at >= ?
-    `).bind(weekStartSeconds).first<{ knowledge_count: number | null; published_count: number | null }>(),
-  ])
+    `).bind(weekStartSeconds),
+  ])) as Array<{ results?: unknown[] }>
+
+  const runRow = (runRes.results?.[0] ?? null) as Record<string, unknown> | null
+  const sourceRows = { results: (sourceRes.results || []) as Record<string, unknown>[] }
+  const artifactRows = { results: (artifactRes.results || []) as Record<string, unknown>[] }
+  const runMetricRow = (runMetricRes.results?.[0] ?? null) as { checked_count: number } | null
+  const artifactMetricRow = (artifactMetricRes.results?.[0] ?? null) as {
+    knowledge_count: number | null
+    published_count: number | null
+  } | null
 
   const snapshotPayload = runRow ? parseJson<Record<string, unknown>>(runRow.snapshot_json, {}) : {}
   const latestRun: AgentSyncRun | null = runRow ? {

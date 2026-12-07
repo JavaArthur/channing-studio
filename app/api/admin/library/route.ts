@@ -23,6 +23,8 @@ import {
   updateLibraryItem,
 } from '@/lib/repositories/library'
 import { buildHandoff } from '@/lib/library/types'
+import { renderLibraryMarkdown } from '@/lib/library/markdown'
+import { QualityGateError } from '@/lib/library/quality-config'
 import { saveBrainItem } from '@/lib/repositories/brain'
 import { invalidatePublicContentCache } from '@/lib/cache'
 const revision = z.number().int().positive()
@@ -115,8 +117,10 @@ export async function POST(req: NextRequest) {
         return jsonOk(await searchLibrary(route.db, input.query))
       case 'publication_get':
         return jsonOk(await getLibraryPublication(route.db, input.kind, input.id))
-      case 'get':
-        return jsonOk({ item: await getLibraryItem(route.db, input.kind, input.id) })
+      case 'get': {
+        const item = await getLibraryItem(route.db, input.kind, input.id)
+        return jsonOk({ item, html: renderLibraryMarkdown(item.content) })
+      }
       case 'collection_update':
         return jsonOk({
           collection: await updateLibraryCollection(
@@ -128,16 +132,16 @@ export async function POST(req: NextRequest) {
         })
       case 'capture':
         return jsonOk(await captureLibraryItem(route.db, input.input, 'manual'))
-      case 'update':
-        return jsonOk({
-          item: await updateLibraryItem(
-            route.db,
-            input.kind,
-            input.id,
-            input.expected_revision,
-            input.changes,
-          ),
-        })
+      case 'update': {
+        const item = await updateLibraryItem(
+          route.db,
+          input.kind,
+          input.id,
+          input.expected_revision,
+          input.changes,
+        )
+        return jsonOk({ item, html: renderLibraryMarkdown(item.content) })
+      }
       case 'handoff': {
         const items = await Promise.all(
           input.items.map((ref) => getLibraryItem(route.db, ref.kind, ref.id)),
@@ -181,6 +185,18 @@ export async function POST(req: NextRequest) {
       }
     }
   } catch (error) {
+    if (error instanceof QualityGateError) {
+      return Response.json(
+        {
+          error: error.message,
+          code: error.code,
+          evaluation: error.evaluation,
+          hint: error.hint,
+          ...(error.duplicateOf ? { duplicate_of: error.duplicateOf } : {}),
+        },
+        { status: 422 },
+      )
+    }
     return jsonError(
       error instanceof BrainApiError ? error.message : '操作失败，请稍后重试',
       error instanceof BrainApiError ? error.status : 500,

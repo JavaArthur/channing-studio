@@ -1,4 +1,5 @@
 import { getCategories, createCategory, updateCategory, deleteCategory } from '@/lib/db'
+import { PUBLIC_CACHE_TAGS, revalidatePublicTags } from '@/lib/public-cache'
 import {
   ensureAuthenticatedRequest,
   getRouteEnvWithDb,
@@ -52,6 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     await createCategory(route.db, name, slug)
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.posts)
     return jsonOk({ success: true })
   } catch (err) {
     return jsonError(String(err), 500)
@@ -71,6 +73,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     await updateCategory(route.db, oldSlug, name, slug)
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.posts)
     return jsonOk({ success: true })
   } catch (err) {
     return jsonError(String(err), 500)
@@ -90,6 +93,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     await deleteCategory(route.db, slug)
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.posts)
     return jsonOk({ success: true })
   } catch (err) {
     return jsonError(String(err), 500)

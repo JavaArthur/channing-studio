@@ -1,4 +1,3 @@
-import { getCategories } from '@/lib/db'
 import { getAdminPostPage } from '@/lib/repositories/admin-posts'
 import { Pagination } from '@/components/Pagination'
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
@@ -24,11 +23,10 @@ export default async function AdminPostsPage({
     status,
     category,
     page: Number(params.page) || 1,
+    includeDbCategories: true,
   })
   const { posts, stats, categories: postCategories } = result
-  const dbCategories = (await getCategories(env.DB))
-    .map((item) => item.name)
-    .filter((name) => name !== '未分类')
+  const dbCategories = result.dbCategories.filter((name) => name !== '未分类')
   const paginationQuery = new URLSearchParams()
   for (const [key, value] of Object.entries({ q, status, category }))
     if (value) paginationQuery.set(key, value)

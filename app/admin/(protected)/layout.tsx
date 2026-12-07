@@ -1,5 +1,7 @@
+import { cache } from 'react'
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
-import { searchLibrary } from '@/lib/repositories/library'
+import { countPendingDecisions, listPinnedCollections } from '@/lib/repositories/library'
+import type { Database } from '@/lib/repositories/schema'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -11,6 +13,14 @@ import { DraftScope } from '@/components/library/DraftScope'
 import { UnsavedChangesProvider } from '@/components/admin/UnsavedChanges'
 import { BrainNav } from '@/components/brain/BrainNav'
 import { ThemeDropdown } from '@/components/ThemeDropdown'
+
+const loadAdminShellData = cache(async (db: Database) => {
+  const [decisions, pinnedCollections] = await Promise.all([
+    countPendingDecisions(db).catch(() => 0),
+    listPinnedCollections(db, 6).catch(() => []),
+  ])
+  return { decisions, pinnedCollections }
+})
 
 export const metadata = { robots: { index: false, follow: false } }
 
@@ -26,17 +36,15 @@ export default async function AdminProtectedLayout({ children }: { children: Rea
   const draftScope = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
   const env = await getAppCloudflareEnv()
-  // An optional navigation badge must not prevent the page's recoverable error state.
-  const decisions = env.DB
-    ? await searchLibrary(env.DB, { decisions: true, limit: 1 })
-        .then((result) => result.total)
-        .catch(() => 0)
-    : 0
+  // Optional navigation badges and pinned collections must not block recoverable error states.
+  const { decisions, pinnedCollections } = env.DB
+    ? await loadAdminShellData(env.DB)
+    : { decisions: 0, pinnedCollections: [] }
 
   return (
     <DraftScope scope={draftScope}>
       <UnsavedChangesProvider>
-        <WorkspaceState>
+        <WorkspaceState initialCollections={pinnedCollections}>
           <div className="workspace-shell">
             <a href="#workspace-content" className="skip-link">
               跳到主要内容

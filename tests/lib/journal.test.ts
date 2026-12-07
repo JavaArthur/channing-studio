@@ -9,7 +9,7 @@ import { journalDate, journalKind } from '@/lib/library/journal'
 let sqlite: DatabaseSync, db: Database
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); sqlite.exec(readFileSync('db/schema.sql', 'utf8')); db = new LocalD1(sqlite) as unknown as Database })
 afterEach(() => sqlite.close())
-const capture = (title: string, topics: string[], extra = {}) => captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'note', title, content: '实践与回顾', topics, ...extra })
+const capture = (title: string, topics: string[], extra = {}) => captureLibraryItem(db, { request_key: crypto.randomUUID(), type: 'note', title, content: '今天的工程实践、问题定位与阶段性复盘记录，包含关键收获与后续动作', topics, ...extra })
 it('includes existing tagged notes, excludes other content kinds, and counts filtered pagination from actual records', async () => {
   sqlite.prepare('INSERT INTO notes(id,title,content) VALUES (?,?,?)').run('legacy', '原有学习', '原文')
   sqlite.prepare('UPDATE library_metadata SET topics_json=? WHERE kind=? AND item_id=?').run(JSON.stringify(['学习记录', '已有主题']), 'note', 'legacy')

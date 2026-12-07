@@ -1,4 +1,5 @@
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
+import { cachedPublicData, DEFAULT_REVALIDATE_SECONDS, PUBLIC_CACHE_TAGS } from '@/lib/public-cache'
 import { getSiteUrl } from '@/lib/site-config'
 
 const SITE_URL = getSiteUrl()
@@ -33,21 +34,29 @@ export async function GET() {
   try {
     const env = await getAppCloudflareEnv()
     if (env?.DB) {
-      // RSS needs html field; query directly to include it
-      const { results } = await env.DB
-        .prepare(
-          `SELECT slug, title, description, html, category, published_at
-           FROM posts
-           WHERE status = 'published'
-             AND deleted_at IS NULL
-             AND password IS NULL
-             AND is_hidden = 0
-             AND (kind = 'post' OR kind IS NULL)
-           ORDER BY published_at DESC
-           LIMIT 50`
-        )
-        .all()
-      posts = results as unknown as RssPost[]
+      const db = env.DB
+      posts = await cachedPublicData(
+        ['rss-feed'],
+        [PUBLIC_CACHE_TAGS.posts],
+        async () => {
+          // RSS needs html field; query directly to include it
+          const { results } = await db
+            .prepare(
+              `SELECT slug, title, description, html, category, published_at
+               FROM posts
+               WHERE status = 'published'
+                 AND deleted_at IS NULL
+                 AND password IS NULL
+                 AND is_hidden = 0
+                 AND (kind = 'post' OR kind IS NULL)
+               ORDER BY published_at DESC
+               LIMIT 50`,
+            )
+            .all()
+          return results as unknown as RssPost[]
+        },
+        DEFAULT_REVALIDATE_SECONDS,
+      )
     }
   } catch {
     // ignore

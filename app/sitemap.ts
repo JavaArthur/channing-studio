@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next'
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
-import { getPosts, getPublicCategories } from '@/lib/db'
+import { getPublicCategories } from '@/lib/db'
+import { getSitemapPosts } from '@/lib/repositories/posts'
+import { cachedPublicData, LONG_REVALIDATE_SECONDS, PUBLIC_CACHE_TAGS } from '@/lib/public-cache'
 import { getSiteUrl } from '@/lib/site-config'
 
 export const dynamic = 'force-dynamic'
@@ -21,15 +23,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const env = await getAppCloudflareEnv()
     if (env?.DB) {
-      // Only published, non-deleted, non-hidden, non-password posts
-      const [posts, categories] = await Promise.all([
-        getPosts(env.DB, 1000, 0, false, false, false, false),
-        getPublicCategories(env.DB),
-      ])
+      const db = env.DB
+      const { posts, categories } = await cachedPublicData(
+        ['sitemap'],
+        [PUBLIC_CACHE_TAGS.posts],
+        async () => {
+          // Only published, non-deleted, non-hidden, non-password posts (lightweight projection)
+          const [postRows, categoryRows] = await Promise.all([
+            getSitemapPosts(db, 1000),
+            getPublicCategories(db),
+          ])
+          return { posts: postRows, categories: categoryRows }
+        },
+        LONG_REVALIDATE_SECONDS,
+      )
       for (const post of posts) {
         entries.push({
           url: `${baseUrl}/${post.slug}`,
-          lastModified: new Date(post.published_at * 1000),
+          lastModified: new Date((post.updated_at || post.published_at) * 1000),
           changeFrequency: 'weekly',
           priority: 0.8,
         })
@@ -39,7 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         if (category.slug && category.name !== '未分类') {
           entries.push({
             url: `${baseUrl}/category/${category.slug}`,
-            lastModified: new Date(),
+            lastModified: now,
             changeFrequency: 'weekly',
             priority: 0.6,
           })

@@ -1,20 +1,24 @@
-import { getPosts } from '@/lib/db'
-import { getTools, type Tool } from '@/lib/repositories/tools'
-import { getPromptSummaries, type PromptSummary } from '@/lib/repositories/prompts'
+import { mapPostWithTags } from '@/lib/db'
+import { type Tool, type ToolRow } from '@/lib/repositories/tools'
+import { type PromptSummary } from '@/lib/repositories/prompts'
+import { publicResourceColumns } from '@/lib/repositories/publications'
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
-import { getStudioSettingsWithNav } from '@/lib/studio-settings'
-import { getPublicPortfolio } from '@/lib/repositories/portfolio'
-import type { PublicPortfolioProject } from '@/lib/portfolio'
+import { parsePublicPortfolioPayload, type PublicPortfolioProject } from '@/lib/portfolio'
 import { getFeaturedPosts } from '@/lib/repositories/posts'
-import { DEFAULT_STUDIO_CONTENT } from '@/lib/studio-content'
+import {
+  DEFAULT_STUDIO_CONTENT,
+  parseStudioSettings,
+  STUDIO_SETTING_KEYS,
+  type StudioSettingValues,
+} from '@/lib/studio-content'
 import { selectFeaturedPosts } from '@/lib/studio-home'
 import { type Theme } from '@/lib/appearance'
-import type { SiteNavLink } from '@/lib/site'
+import { parseSiteNavLinks, type SiteNavLink } from '@/lib/site'
 import { cachedPublicData, PUBLIC_CACHE_TAGS } from '@/lib/public-cache'
 import { StudioHome } from '@/components/StudioHome'
 import { getSiteUrl } from '@/lib/site-config'
 import { PUBLIC_PROFILE } from '@/lib/public-profile'
-import type { PostWithTags } from '@/lib/repositories/types'
+import type { Post, PostWithTags } from '@/lib/repositories/types'
 
 const BASE_URL = getSiteUrl()
 
@@ -52,31 +56,87 @@ export default async function Home() {
           PUBLIC_CACHE_TAGS.prompts,
         ],
         async () => {
-          const settingsPromise = getStudioSettingsWithNav(db)
-          const featuredPromise = settingsPromise.then(({ content: studioContent }) => {
-            const mods = studioContent.homeModules
-            return mods.featuredEssay || mods.writing
-              ? getFeaturedPosts(db, studioContent.featuredPostSlugs)
-              : []
-          })
-          const [settings, portfolioRows, recentPosts, featured, toolRows, promptRows] =
-            await Promise.all([
-              settingsPromise,
-              getPublicPortfolio(db),
-              getPosts(db, 25, 0, false, false, false, false, 'post'),
-              featuredPromise,
-              getTools(db, { limit: 4 }),
-              getPromptSummaries(db, 4).catch(() => []),
-            ])
+          const settingKeys = [...STUDIO_SETTING_KEYS, 'studio_revision', 'nav_links']
+          const [settingsRes, portfolioRes, recentPostsRes, toolsRes, promptsRes] = (await db.batch([
+            db
+              .prepare(
+                `SELECT key, value FROM site_settings WHERE key IN (${settingKeys.map(() => '?').join(',')})`,
+              )
+              .bind(...settingKeys),
+            db.prepare(
+              `SELECT id, published_payload FROM portfolio_projects
+               WHERE published_payload IS NOT NULL AND status != 'archived'
+               ORDER BY is_pinned DESC, sort_order, updated_at DESC, id`,
+            ),
+            db.prepare(
+              `SELECT id, slug, title, description, category, tags, status, password, is_pinned, is_hidden, cover_image, kind, source_url, published_at, view_count, deleted_at
+               FROM posts
+               WHERE status = 'published' AND deleted_at IS NULL AND password IS NULL AND is_hidden = 0 AND (kind = 'post' OR kind IS NULL)
+               ORDER BY is_pinned DESC, published_at DESC
+               LIMIT 25`,
+            ),
+            db.prepare(
+              `SELECT ${publicResourceColumns('tools')} FROM tools
+               WHERE is_hidden = 0 AND published_payload IS NOT NULL
+               ORDER BY is_pinned DESC, sort_order ASC, created_at DESC
+               LIMIT 4`,
+            ),
+            db.prepare(
+              `SELECT id,
+                 json_extract(published_payload, '$.title') AS title,
+                 json_extract(published_payload, '$.description') AS description
+               FROM prompts
+               WHERE is_hidden = 0 AND published_payload IS NOT NULL
+               ORDER BY json_extract(published_payload, '$.is_pinned') DESC,
+                 json_extract(published_payload, '$.sort_order') ASC, updated_at DESC
+               LIMIT 4`,
+            ),
+          ])) as Array<{ results?: unknown[] }>
 
-          const mods = settings.content.homeModules
+          const settingValues = Object.fromEntries(
+            ((settingsRes.results || []) as Array<{ key: string; value: string }>).map((row) => [
+              row.key,
+              row.value,
+            ]),
+          )
+          const studioContent = parseStudioSettings(settingValues as StudioSettingValues)
+          const parsedNavLinks = parseSiteNavLinks(settingValues.nav_links)
+          const portfolioRows = (
+            (portfolioRes.results || []) as Array<{ id: number; published_payload: string | null }>
+          ).flatMap((row) => {
+            const project = parsePublicPortfolioPayload(row.published_payload)
+            return project ? [project] : []
+          })
+          const recentPosts = ((recentPostsRes.results || []) as unknown as Post[]).map(mapPostWithTags)
+          const toolRows: Tool[] = ((toolsRes.results || []) as unknown as ToolRow[]).map((row) => {
+            let parsedTags: string[] = []
+            try {
+              const raw = row.tags ? JSON.parse(row.tags) : []
+              if (Array.isArray(raw)) {
+                parsedTags = raw.filter((tag): tag is string => typeof tag === 'string')
+              }
+            } catch {}
+            return { ...row, tags: parsedTags }
+          })
+          const promptRows = (promptsRes.results || []) as unknown as PromptSummary[]
+
+          const mods = studioContent.homeModules
           const needPosts = mods.featuredEssay || mods.writing
+          const recentSlugSet = new Set(recentPosts.map((post) => post.slug))
+          const missingFeaturedSlugs = needPosts
+            ? [...new Set(studioContent.featuredPostSlugs)]
+                .slice(0, 10)
+                .filter((slug) => !recentSlugSet.has(slug))
+            : []
+          const featured = missingFeaturedSlugs.length
+            ? await getFeaturedPosts(db, missingFeaturedSlugs)
+            : []
           const postSelectionLimit = Math.max(mods.writingLimit + 1, 6)
 
           return {
-            content: settings.content,
-            navLinks: settings.navLinks,
-            defaultTheme: settings.defaultTheme,
+            content: studioContent,
+            navLinks: parsedNavLinks,
+            defaultTheme: 'light' as Theme,
             portfolio: mods.projects
               ? portfolioRows
                   .filter(
@@ -89,7 +149,7 @@ export default async function Home() {
             posts: needPosts
               ? selectFeaturedPosts(
                   [...featured, ...recentPosts],
-                  settings.content.featuredPostSlugs,
+                  studioContent.featuredPostSlugs,
                   postSelectionLimit,
                 )
               : [],

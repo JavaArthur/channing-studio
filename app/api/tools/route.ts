@@ -1,3 +1,4 @@
+import { NextResponse, type NextRequest } from 'next/server'
 import { isHttpUrl, isSafeLink } from '@/lib/url'
 import {
   createTool,
@@ -8,13 +9,18 @@ import {
 } from '@/lib/repositories/tools'
 import { invalidatePublicContentCache } from '@/lib/cache'
 import {
+  cachedPublicData,
+  LONG_REVALIDATE_SECONDS,
+  PUBLIC_CACHE_TAGS,
+  revalidatePublicTags,
+} from '@/lib/public-cache'
+import {
   ensureAuthenticatedRequest,
   getRouteEnvWithDb,
   jsonError,
   jsonOk,
   parseJsonBody,
 } from '@/lib/server/route-helpers'
-import type { NextRequest } from 'next/server'
 
 const VALID_TYPES: ToolType[] = ['url', 'repo', 'mac-app', 'other']
 
@@ -37,8 +43,20 @@ export async function GET() {
   const route = await getRouteEnvWithDb('数据库未配置')
   if (!route.ok) return route.response
   try {
-    const tools = await getTools(route.db)
-    return jsonOk({ success: true, tools })
+    const tools = await cachedPublicData(
+      ['api-tools'],
+      [PUBLIC_CACHE_TAGS.tools],
+      () => getTools(route.db),
+      LONG_REVALIDATE_SECONDS,
+    )
+    return NextResponse.json(
+      { success: true, tools },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        },
+      },
+    )
   } catch (error) {
     console.error('Tools fetch error:', error)
     return jsonError('获取工具失败', 500)
@@ -79,6 +97,7 @@ export async function POST(req: NextRequest) {
     })
 
     await invalidatePublicContentCache(env)
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.tools)
     return jsonOk({ success: true, id })
   } catch (error) {
     console.error('Tool create error:', error)
@@ -123,6 +142,7 @@ export async function PATCH(req: NextRequest) {
     if (updates.icon && !isSafeLink(updates.icon)) return jsonError('图标地址不正确', 400)
     await updateTool(db, id, updates)
     await invalidatePublicContentCache(env)
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.tools)
     return jsonOk({ success: true })
   } catch (error) {
     console.error('Tool update error:', error)
@@ -146,6 +166,7 @@ export async function DELETE(req: NextRequest) {
 
     await deleteTool(db, id)
     await invalidatePublicContentCache(env)
+    revalidatePublicTags(PUBLIC_CACHE_TAGS.tools)
     return jsonOk({ success: true })
   } catch (error) {
     console.error('Tool delete error:', error)

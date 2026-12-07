@@ -1,6 +1,9 @@
+import '@/styles/article-prose.css'
+import '@/styles/editor-prose.css'
 import { notFound } from 'next/navigation'
 import { getAppCloudflareEnv } from '@/lib/cloudflare'
-import { getLibraryItem, listCollections, searchLibrary } from '@/lib/repositories/library'
+import { listSlimCollections } from '@/lib/repositories/admin-dashboard'
+import { getLibraryItem, searchLibrary } from '@/lib/repositories/library'
 import { journalDate, journalKind, type JournalFilter, type JournalKind } from '@/lib/library/journal'
 import { renderLibraryMarkdown } from '@/lib/library/markdown'
 import { JournalWorkbench } from '@/components/library/JournalWorkbench'
@@ -42,7 +45,7 @@ export default async function LearningPage({
     if (!env.DB) throw new Error('Database unavailable')
     const [data, groups, item] = await Promise.all([
       searchLibrary(env.DB, { journal: filter, q: query, collection, page, limit: 20, sort: 'newest' }),
-      listCollections(env.DB),
+      listSlimCollections(env.DB),
       get('item') ? getLibraryItem(env.DB, 'note', get('item').slice(0, 200)) : null,
     ])
     items = data.items
