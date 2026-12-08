@@ -41,7 +41,6 @@ export default async function AboutPage() {
     <StudioShell
       title={PUBLIC_PROFILE.headline.replace('，', '，\n')}
       description={PUBLIC_PROFILE.introduction}
-      eyebrow={`PROFILE // ${PUBLIC_PROFILE.brand} · 关于作者`}
       meta={`${PUBLIC_PROFILE.experience} · ${PUBLIC_PROFILE.experienceAsOf}`}
       className="studio-about"
       navLinks={navLinks}

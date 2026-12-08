@@ -24,7 +24,7 @@ export function ThemeDropdown({ initialTheme = 'light' }: { initialTheme?: Theme
       aria-label={`切换到${next === 'light' ? '白天' : '晚上'}模式`}
       title={`切换到${next === 'light' ? '白天' : '晚上'}模式`}
     >
-      {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+      {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
     </button>
   )
 }

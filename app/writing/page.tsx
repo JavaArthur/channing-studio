@@ -76,15 +76,13 @@ export default async function WritingPage({
   }
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
-  const startOffset = (currentPage - 1) * PAGE_SIZE
 
   return (
     <StudioShell
-      eyebrow="INDEX // 01 · WRITING"
       meta={
         totalCount > 0
-          ? `${totalCount} ENTRIES · PAGE ${String(currentPage).padStart(2, '0')}/${String(totalPages).padStart(2, '0')}`
-          : 'CHRONOLOGICAL LEDGER'
+          ? `共 ${totalCount} 篇文章 · 第 ${currentPage} / ${totalPages} 页`
+          : undefined
       }
       className="studio-index-page"
       title="技术文章与手记"
@@ -106,31 +104,21 @@ export default async function WritingPage({
         </div>
       ) : (
         <>
-          <div className="index-register">
-            <span>CHRONOLOGICAL ARCHIVE · 共 {totalCount} 篇文章</span>
-            <span>
-              第 {currentPage} / {totalPages} 页
-            </span>
-          </div>
-
           <ol className="index-writing-list">
-            {posts.map((post, index) => (
+            {posts.map((post) => (
               <li key={post.slug}>
                 <StudioLink href={`/${post.slug}`} className="index-writing-entry">
                   <div className="index-writing-meta-col">
-                    <span className="index-writing-num" aria-hidden="true">
-                      #{String(startOffset + index + 1).padStart(2, '0')}
-                    </span>
                     <time
                       className="index-writing-date"
                       dateTime={new Date(post.published_at * 1000).toISOString()}
                     >
                       {formatDate(post.published_at)}
                     </time>
+                    <span className="index-category">{post.category || '随笔'}</span>
                   </div>
 
                   <article>
-                    <span className="index-category">{post.category || '随笔'}</span>
                     <h2>{post.title}</h2>
                     {post.description && <p>{post.description}</p>}
                   </article>
@@ -138,7 +126,7 @@ export default async function WritingPage({
                   <ArrowUpRight
                     aria-hidden="true"
                     className="index-entry-arrow"
-                    size={20}
+                    size={18}
                   />
                 </StudioLink>
               </li>

@@ -47,56 +47,48 @@ export function RelatedPosts({ slug }: { slug: string }) {
       className="mt-12 border-t border-[var(--editor-line)] pt-8 sm:mt-14 sm:pt-10"
     >
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--atelier-vermilion)]">
-            FURTHER READING // 延伸检阅
-          </p>
-          <h2
-            id="related-posts-heading"
-            className="mt-1 text-xl font-semibold tracking-tight text-[var(--editor-ink)]"
-          >
-            继续阅读
-          </h2>
-        </div>
-        <p className="font-mono text-xs text-[var(--stone-gray)]">
-          {payload.source === 'vectorize' ? '基于向量召回' : '基于全文检索与主题相似度'}
+        <h2
+          id="related-posts-heading"
+          className="text-xl font-semibold tracking-tight text-[var(--editor-ink)]"
+        >
+          继续阅读
+        </h2>
+        <p className="text-[0.8125rem] text-[var(--stone-gray)]">
+          {payload.source === 'vectorize' ? '基于语义相关性推荐' : '基于全文与主题相关性推荐'}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        {payload.results.map((item, index) => (
+        {payload.results.map((item) => (
           <Link
             key={item.slug}
             href={`/${item.slug}`}
-            className="group flex h-full min-h-11 min-w-0 flex-col items-start justify-start rounded-[var(--radius-sm)] border border-[var(--editor-line)] border-t-2 border-t-[var(--editor-ink)] bg-[var(--editor-panel)] p-4 no-underline transition-colors hover:border-[var(--atelier-vermilion-line)] hover:border-t-[var(--atelier-vermilion)] hover:bg-[var(--editor-soft)] sm:p-5"
+            className="group flex h-full min-h-11 min-w-0 flex-col items-start justify-start border border-[var(--editor-line)] border-t-2 border-t-[var(--editor-ink)] bg-[var(--editor-panel)] p-4 no-underline transition-colors duration-150 hover:border-[var(--editor-line-strong)] hover:border-t-[var(--atelier-vermilion)] hover:bg-[var(--editor-soft)] sm:p-5"
           >
-            <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2 font-mono text-[11.5px] tabular-nums text-[var(--stone-gray)]">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[var(--atelier-vermilion)]" aria-hidden="true">
-                  0{index + 1}
+            <div className="mb-2.5 flex w-full flex-wrap items-center justify-between gap-2 text-[0.8125rem] tabular-nums text-[var(--stone-gray)]">
+              {item.category ? (
+                <span className="font-medium text-[var(--atelier-vermilion)]">
+                  {item.category}
                 </span>
-                {item.category && (
-                  <span className="rounded-[var(--radius-xs)] border border-[var(--atelier-vermilion-line)] bg-[var(--atelier-vermilion-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--atelier-vermilion)]">
-                    {item.category}
-                  </span>
-                )}
-              </div>
+              ) : (
+                <span />
+              )}
               <time dateTime={new Date(item.published_at * 1000).toISOString()}>
                 {formatDate(item.published_at)}
               </time>
             </div>
 
-            <h3 className="w-full text-[15.5px] font-semibold leading-snug text-[var(--editor-ink)] transition-colors group-hover:text-[var(--atelier-vermilion)]">
+            <h3 className="w-full text-base font-semibold leading-snug text-[var(--editor-ink)] transition-colors duration-150 group-hover:text-[var(--atelier-vermilion)]">
               {item.title}
             </h3>
 
             {item.description && (
-              <p className="mt-2.5 w-full line-clamp-3 text-[13.5px] leading-relaxed text-[var(--editor-muted)]">
+              <p className="mt-2 w-full line-clamp-3 text-sm leading-relaxed text-[var(--editor-muted)]">
                 {item.description}
               </p>
             )}
 
-            <span className="mt-auto inline-flex items-center gap-1 pt-4 font-mono text-[11.5px] text-[var(--stone-gray)] transition-colors group-hover:text-[var(--atelier-vermilion)]">
+            <span className="mt-auto inline-flex items-center gap-1 pt-4 text-[0.8125rem] font-medium text-[var(--stone-gray)] transition-colors duration-150 group-hover:text-[var(--atelier-vermilion)]">
               阅读全文
               <ArrowUpRight size={13} aria-hidden="true" />
             </span>

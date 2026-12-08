@@ -63,12 +63,7 @@ export default async function LabsPage() {
 
   return (
     <StudioShell
-      eyebrow="BENCH // 05 · LABS"
-      meta={
-        visibleLabs.length > 0
-          ? `${visibleLabs.length} WORKFLOW COMPONENTS`
-          : 'EXPERIMENTAL BENCH'
-      }
+      meta={visibleLabs.length > 0 ? `共 ${visibleLabs.length} 项公开实验` : undefined}
       className="studio-index-page"
       title="工具链与自动化实验"
       description="网页剪藏、Markdown 同步与 Agent 发布脚本。这里归档各个小工具的设计职责与源码入口，展示它们如何串联日常写作与研发流程。"
@@ -77,28 +72,21 @@ export default async function LabsPage() {
     >
       {visibleLabs.length > 0 ? (
         <section aria-label="公开实验">
-          <div className="index-register">
-            <span>WORKFLOW &amp; AGENT BENCH · 组件与工作流</span>
-            <span>{visibleLabs.length} 项公开实验</span>
-          </div>
           <ol className="index-lab-list">
-            {visibleLabs.map((lab, index) => (
+            {visibleLabs.map((lab) => (
               <li key={lab.id}>
                 <StudioLink href={lab.href} className="index-lab-entry">
-                  <span className="index-section-number" aria-hidden="true">
-                    {String(index + 1).padStart(2, '0')}
+                  <span className="index-category">
+                    {LAB_TYPE_LABELS[lab.type] ?? lab.type}
                   </span>
                   <article>
-                    <span className="index-category">
-                      {LAB_TYPE_LABELS[lab.type] ?? lab.type}
-                    </span>
                     <h2>{lab.title}</h2>
                     <p>{lab.description}</p>
                   </article>
                   <ArrowUpRight
                     aria-hidden="true"
                     className="index-entry-arrow"
-                    size={20}
+                    size={18}
                   />
                 </StudioLink>
               </li>
@@ -116,13 +104,10 @@ export default async function LabsPage() {
       {tools.length > 0 && (
         <section className="index-related" aria-labelledby="related-tools">
           <div className="index-section-heading">
-            <span className="index-section-number" aria-hidden="true">
-              REF
-            </span>
             <h2 id="related-tools">相关在用工具</h2>
             <StudioLink href="/tools" className="index-text-link">
               完整工具架
-              <ArrowUpRight aria-hidden size={14} />
+              <ArrowUpRight aria-hidden="true" size={14} />
             </StudioLink>
           </div>
           <div className="index-related-links">

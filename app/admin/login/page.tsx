@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { isSafeLink } from '@/lib/url'
 import { Suspense, useRef, useState, type FormEvent } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, LockKeyhole } from 'lucide-react'
 import { ThemeDropdown } from '@/components/ThemeDropdown'
 
 function AdminLoginForm() {
@@ -64,41 +64,27 @@ function AdminLoginForm() {
     }
   }
 
-  const beaconTone = error ? 'alert' : loading ? 'warning' : 'healthy'
-
   return (
     <div className="studio-login">
       <div className="vault-topbar">
-        <span className="atelier-kicker">
-          <span className="atelier-beacon" data-tone={beaconTone} aria-hidden="true" />
-          <span>PRIVATE WORKBENCH // 仅自己可见</span>
-        </span>
+        <Link href="/" className="vault-back-link">
+          <ArrowLeft size={14} aria-hidden="true" />
+          <span>返回晨启AI博客</span>
+        </Link>
         <ThemeDropdown />
       </div>
 
-      <div className="vault-stage">
-        <div className="vault-dossier atelier-crosshair">
+      <main className="vault-stage">
+        <div className="vault-dossier">
           <header className="vault-header">
             <div className="vault-identity">
               <span className="vault-monogram" aria-hidden="true">
                 晨<span>/</span>
               </span>
-              <div>
-                <span className="vault-kicker">ACCESS GATE // 私人空间</span>
-                <h1>晨启 · 私人工作台</h1>
-              </div>
+              <h1>晨启 · 私人工作台</h1>
             </div>
             <p className="vault-subtitle">个人写作手稿、知识复盘与晨启AI博客内容编排空间</p>
           </header>
-
-          <div className="vault-telemetry" aria-hidden="true">
-            <span>
-              <ShieldCheck size={12} />
-              HMAC SESSION
-            </span>
-            <span>SCOPE: /ADMIN</span>
-            <span>NOINDEX</span>
-          </div>
 
           <form onSubmit={handleSubmit} className="vault-form" aria-busy={loading} noValidate>
             <div className="vault-field">
@@ -143,14 +129,10 @@ function AdminLoginForm() {
           </form>
 
           <footer className="vault-footer">
-            <Link href="/" className="vault-back-link">
-              <ArrowLeft size={13} aria-hidden="true" />
-              <span>返回晨启AI博客</span>
-            </Link>
-            <span className="vault-stamp">PRIVATE VAULT · V2</span>
+            <span className="vault-stamp">仅限站长本人访问 · 会话自动加密</span>
           </footer>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

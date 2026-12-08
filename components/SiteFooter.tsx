@@ -44,11 +44,6 @@ export function SiteFooter({ subtitle, contactLinks = [] }: SiteFooterProps) {
   return (
     <footer className="public-footer" role="contentinfo">
       <div className="public-colophon">
-        <div className="public-colophon-strip">
-          <span>COLOPHON // {PUBLIC_PROFILE.brand} · AI 工程与技术博客</span>
-          <span>EDITION {year} · 曜石与暖宣</span>
-        </div>
-
         <div className="public-colophon-grid">
           <div className="public-colophon-signature">
             <Link href="/" className="min-h-11 public-colophon-brand">
@@ -65,7 +60,7 @@ export function SiteFooter({ subtitle, contactLinks = [] }: SiteFooterProps) {
           </div>
 
           <nav className="public-colophon-column" aria-label="博客栏目">
-            <p className="public-colophon-heading">01 // 栏目导航</p>
+            <p className="public-colophon-heading">栏目导航</p>
             <div className="public-colophon-links">
               <Link href="/writing" className="min-h-11">
                 技术文章
@@ -89,7 +84,7 @@ export function SiteFooter({ subtitle, contactLinks = [] }: SiteFooterProps) {
           </nav>
 
           <nav className="public-colophon-column" aria-label="订阅与联络">
-            <p className="public-colophon-heading">02 // 订阅与联络</p>
+            <p className="public-colophon-heading">订阅与联络</p>
             <div className="public-colophon-links">
               {mergedContacts.slice(0, 4).map((item) => {
                 const external = item.url.startsWith('http')
@@ -123,7 +118,7 @@ export function SiteFooter({ subtitle, contactLinks = [] }: SiteFooterProps) {
 
         <div className="public-colophon-bottom">
           <span>© {year} {PUBLIC_PROFILE.brand} · 原创技术长文与工程实战记录</span>
-          <span>AI AGENT · ARCHITECTURE · ENGINEERING NOTES</span>
+          <span>AI 工程 · 后端架构 · 长期复盘</span>
         </div>
       </div>
     </footer>

@@ -61,8 +61,7 @@ export default async function PromptsPage() {
 
   return (
     <StudioShell
-      eyebrow="TOOLKIT // 04 · PROMPTS"
-      meta={prompts.length > 0 ? `${prompts.length} PROMPT SPECIMENS` : 'SPECIMEN ARCHIVE'}
+      meta={prompts.length > 0 ? `共收录 ${prompts.length} 份提示词` : undefined}
       className="studio-index-page"
       title="提示词笔记"
       description="按真实工程研发与技术写作场景沉淀的提示词样本。展开检阅完整指令正文，复制后再按任务边界裁剪调整。"
@@ -91,9 +90,6 @@ export default async function PromptsPage() {
               aria-labelledby={`prompt-heading-${index}`}
             >
               <div className="index-section-heading">
-                <span className="index-section-number" aria-hidden="true">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
                 <h2 id={`prompt-heading-${index}`}>{group.category}</h2>
                 <span className="index-meta">{group.prompts.length} 份样本</span>
               </div>

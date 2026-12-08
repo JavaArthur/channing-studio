@@ -79,8 +79,7 @@ export default async function ToolsPage() {
 
   return (
     <StudioShell
-      eyebrow="TOOLKIT // 03 · TOOLS"
-      meta={tools.length > 0 ? `${tools.length} CURATED TOOLS` : 'TOOLKIT SHELF'}
+      meta={tools.length > 0 ? `共收录 ${tools.length} 项工具` : undefined}
       className="studio-index-page"
       title="常用工具架"
       description="日常研发与写作中高频使用的在线服务、开源代码仓库与 Mac 桌面软件。按类型归档，沿着标签与原始链接直接取用。"
@@ -115,9 +114,6 @@ export default async function ToolsPage() {
               aria-labelledby={`tool-heading-${index}`}
             >
               <div className="index-section-heading">
-                <span className="index-section-number" aria-hidden="true">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
                 <h2 id={`tool-heading-${index}`}>
                   {TYPE_LABELS[group.type] ?? group.type}
                 </h2>
@@ -167,7 +163,7 @@ export default async function ToolsPage() {
                       </div>
 
                       {tool.is_pinned === 1 && (
-                        <span className="index-pinned">PINNED · 置顶收藏</span>
+                        <span className="index-pinned">置顶推荐</span>
                       )}
 
                       {tool.description && <p>{tool.description}</p>}

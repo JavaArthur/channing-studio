@@ -87,11 +87,12 @@ export function DownloadMarkdown({ title, html }: { title: string; html: string 
     <span className="inline-flex items-center gap-1">
       <Tooltip label="下载 Markdown">
         <button
+          type="button"
           onClick={handleDownload}
           aria-label="下载 Markdown"
-          className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-md p-1 text-[var(--stone-gray)] hover:text-[var(--editor-accent)] hover:bg-[var(--editor-accent)]/8 transition-colors"
+          className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-md p-1 text-[var(--stone-gray)] hover:text-[var(--editor-accent)] hover:bg-[var(--editor-soft)] transition-colors"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
             <polyline points="7 10 12 15 17 10" />
             <line x1="12" y1="15" x2="12" y2="3" />
@@ -100,20 +101,22 @@ export function DownloadMarkdown({ title, html }: { title: string; html: string 
       </Tooltip>
       <Tooltip label="复制公众号格式">
         <button
+          type="button"
           onClick={handleCopyWechat}
           aria-label="复制公众号格式"
-          className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-md p-1 text-[var(--stone-gray)] hover:text-[var(--editor-accent)] hover:bg-[var(--editor-accent)]/8 transition-colors"
+          className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-md p-1 text-[var(--stone-gray)] hover:text-[var(--editor-accent)] hover:bg-[var(--editor-soft)] transition-colors"
         >
-          <Copy className="h-3.5 w-3.5" />
+          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </Tooltip>
       <Tooltip label="下载 PDF">
         <button
+          type="button"
           onClick={handleDownloadPdf}
           aria-label="下载 PDF"
-          className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-md p-1 text-[var(--stone-gray)] hover:text-[var(--editor-accent)] hover:bg-[var(--editor-accent)]/8 transition-colors"
+          className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-md p-1 text-[var(--stone-gray)] hover:text-[var(--editor-accent)] hover:bg-[var(--editor-soft)] transition-colors"
         >
-          <FileDown className="h-3.5 w-3.5" />
+          <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </Tooltip>
     </span>

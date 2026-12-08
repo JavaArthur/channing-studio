@@ -49,7 +49,7 @@ export default async function AdminProtectedLayout({ children }: { children: Rea
                 </span>
                 <span className="workspace-brand-copy">
                   <span className="workspace-brand-title">晨启 · 私人工作台</span>
-                  <small>PRIVATE VAULT · 仅自己可见</small>
+                  <small>仅自己可见</small>
                 </span>
               </Link>
 
@@ -85,9 +85,8 @@ export default async function AdminProtectedLayout({ children }: { children: Rea
                 </Link>
 
                 <span className="workspace-private">
-                  <span className="atelier-beacon" data-tone="healthy" aria-hidden="true" />
                   <LockKeyhole size={12} aria-hidden="true" />
-                  <span className="workspace-private-code">PRIVATE WORKBENCH · 仅自己可见</span>
+                  <span className="workspace-private-code">私人空间 · 仅自己可见</span>
                 </span>
 
                 <div className="workspace-topbar-actions">

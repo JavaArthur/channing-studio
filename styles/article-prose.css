@@ -34,10 +34,11 @@
 .rich-content h2,
 .rich-content h3 {
   font-family: var(--font-serif);
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: -0.022em;
-  line-height: 1.28;
+  line-height: 1.3;
   color: var(--article-heading);
+  text-wrap: balance;
 }
 
 .rich-content h1 {
@@ -60,8 +61,10 @@
 }
 
 .rich-content p,
-.rich-content li {
+.rich-content li,
+.rich-content blockquote {
   color: inherit;
+  text-wrap: pretty;
 }
 
 .rich-content a {
@@ -129,13 +132,15 @@
 
 /* Monograph tables */
 .rich-content table {
-  width: 100%;
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--editor-line);
   margin-block: 1.35em;
-  font-size: 0.95em;
+  font-size: 0.9375em;
+  font-variant-numeric: tabular-nums;
 }
 
 .rich-content table th,

@@ -1,25 +1,35 @@
 /* ==========================================================================
    Channing Studio · Design Tokens
    "OBSIDIAN & WARM PAPER · PRECISION EDITORIAL ATELIER"
-   (曜石与暖宣 · 精密工程手稿工坊)
    Unified across External Public Monograph & Private Workbench.
    ========================================================================== */
 
 :root {
-  color-scheme: light;
+  /* Adapt browser UI (scrollbars, form controls, initial canvas) to system scheme by default */
+  color-scheme: light dark;
 
-  /* Typography & Layout Geometry */
+  /* Typography & Layout Geometry (2 font families: Geist Sans + Geist Mono) */
   --publication-paper: #FCFBF8;
   --site-width: 1200px;
   --atelier-max-width: 1360px;
   --site-gutter: clamp(20px, 3.4vw, 40px);
   --font-body: var(--font-geist-sans), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
-  /* Retain legacy token name for existing readers and editor components. */
+  /* Retain legacy token names for existing readers and editor components. */
   --font-serif: var(--font-body);
-  --font-editorial-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", serif;
+  --font-editorial-serif: var(--font-body);
   --font-code: var(--font-geist-mono), ui-monospace, monospace;
   --font-mono-tech: var(--font-geist-mono), ui-monospace, monospace;
   --logo-font: var(--font-body);
+
+  /* Strict 3-Size Public Body Scale (>= 13px minimum for above-the-fold legibility) */
+  --type-heading: clamp(1.25rem, 1.05rem + 0.65vw, 1.5rem);
+  --type-body: 1rem;
+  --type-meta: 0.8125rem;
+
+  /* Calibrated Motion Tokens */
+  --ease-out-quart: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
 
   /* Precision Radii */
   --radius-xs: 4px;
@@ -37,20 +47,20 @@
   --editor-line: #DDD8CC;
   --editor-line-strong: #B8B0A0;
 
-  /* Ink Hierarchy */
+  /* Ink Hierarchy (all body & metadata colors >= 4.5:1 WCAG AA contrast) */
   --editor-ink: #141311;
   --article-heading: #141311;
-  --article-body: #2E2C28;
-  --editor-muted: #656058;
-  --stone-gray: #787268;
-  --text-disabled-decor: #8E887D;
+  --article-body: #2A2824;
+  --editor-muted: #58534B;
+  --stone-gray: #686259;
+  --text-disabled-decor: #8A8479;
 
   /* Studio Carbon Fill & Signature Signal Vermilion */
   --editor-accent: #141311;
   --editor-accent-ink: #FAF8F5;
   --atelier-vermilion: #C83E1B;
   --atelier-vermilion-hover: #A93112;
-  --atelier-vermilion-soft: rgba(200, 62, 27, 0.09);
+  --atelier-vermilion-soft: rgba(200, 62, 27, 0.08);
   --atelier-vermilion-line: rgba(200, 62, 27, 0.28);
   --coral: #C83E1B;
   --editor-link: #C83E1B;
@@ -94,10 +104,19 @@
   --editor-code-border: #DDD8CC;
   --editor-quote-bg: #EFECE4;
   --editor-selection: #F6D5C9;
-  --article-quote: #5C574F;
+  --article-quote: #565149;
   --article-quote-border: #C83E1B;
   --article-quote-nested-border: #B8B0A0;
   --article-quote-nested-bg: #E5E0D5;
+
+  /* Scrollbar & Native Form Chrome (modern light-dark() + fallback) */
+  --scrollbar-thumb-light: #B8B0A0;
+  --scrollbar-thumb-dark: #4A463E;
+  --scrollbar-track-light: #EFECE4;
+  --scrollbar-track-dark: #151513;
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+  --scrollbar-track: var(--scrollbar-track-light);
+  accent-color: var(--atelier-vermilion);
 
   /* Overlays & Architectural Hairline Rings */
   --overlay: rgba(13, 13, 12, 0.48);
@@ -106,6 +125,23 @@
   --shadow-ring-subtle: 0 0 0 1px var(--editor-line);
   --shadow-whisper: 0 0 0 1px var(--editor-line), 0 8px 28px rgba(20, 19, 17, 0.06);
   --shadow-elevated: 0 0 0 1px var(--editor-line-strong), 0 16px 40px rgba(20, 19, 17, 0.10);
+}
+
+:root[data-color-mode="light"] {
+  color-scheme: light;
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+    --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
+  }
+}
+
+@supports (scrollbar-color: auto) {
+  :root {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
 }
 
 :root[data-color-mode="dark"] {
@@ -122,13 +158,13 @@
   --editor-line-strong: #3E3B34;
   --atelier-rail: #111110;
 
-  /* Ink Hierarchy */
+  /* Ink Hierarchy (all body & metadata colors >= 4.5:1 WCAG AA contrast) */
   --editor-ink: #F2EFE8;
   --article-heading: #F2EFE8;
-  --article-body: #D2CEC4;
-  --editor-muted: #9B9589;
-  --stone-gray: #7E786D;
-  --text-disabled-decor: #635E55;
+  --article-body: #D6D2C8;
+  --editor-muted: #A6A094;
+  --stone-gray: #938D82;
+  --text-disabled-decor: #6E685E;
 
   /* Studio Tungsten Fill & Luminous Signal Vermilion */
   --editor-accent: #F2EFE8;
@@ -140,11 +176,11 @@
   --coral: #FF6B42;
   --editor-link: #FF6B42;
 
-  /* Primary Actions & Focus */
-  --cta-bg: #E04F26;
+  /* Primary Actions & Focus (CTA >= 4.5:1 contrast with #FFFDF9) */
+  --cta-bg: #C83E1B;
   --cta-ink: #FFFDF9;
-  --cta-bg-hover: #FF6B42;
-  --cta-divider: #B83D1B;
+  --cta-bg-hover: #DF4D24;
+  --cta-divider: #A63315;
   --focus-ring: #FF6B42;
   --focus-ring-outer: #0D0D0C;
 
@@ -164,10 +200,13 @@
   --editor-code-border: #282622;
   --editor-quote-bg: #151513;
   --editor-selection: #4A2216;
-  --article-quote: #A8A195;
+  --article-quote: #B0A99D;
   --article-quote-border: #FF6B42;
   --article-quote-nested-border: #3E3B34;
   --article-quote-nested-bg: #1C1B18;
+
+  --scrollbar-thumb: var(--scrollbar-thumb-dark);
+  --scrollbar-track: var(--scrollbar-track-dark);
 
   /* Overlays & Architectural Shadows */
   --overlay: rgba(5, 5, 4, 0.72);
@@ -191,10 +230,10 @@
 
     --editor-ink: #F2EFE8;
     --article-heading: #F2EFE8;
-    --article-body: #D2CEC4;
-    --editor-muted: #9B9589;
-    --stone-gray: #7E786D;
-    --text-disabled-decor: #635E55;
+    --article-body: #D6D2C8;
+    --editor-muted: #A6A094;
+    --stone-gray: #938D82;
+    --text-disabled-decor: #6E685E;
 
     --editor-accent: #F2EFE8;
     --editor-accent-ink: #141311;
@@ -205,10 +244,10 @@
     --coral: #FF6B42;
     --editor-link: #FF6B42;
 
-    --cta-bg: #E04F26;
+    --cta-bg: #C83E1B;
     --cta-ink: #FFFDF9;
-    --cta-bg-hover: #FF6B42;
-    --cta-divider: #B83D1B;
+    --cta-bg-hover: #DF4D24;
+    --cta-divider: #A63315;
     --focus-ring: #FF6B42;
     --focus-ring-outer: #0D0D0C;
 
@@ -226,10 +265,13 @@
     --editor-code-border: #282622;
     --editor-quote-bg: #151513;
     --editor-selection: #4A2216;
-    --article-quote: #A8A195;
+    --article-quote: #B0A99D;
     --article-quote-border: #FF6B42;
     --article-quote-nested-border: #3E3B34;
     --article-quote-nested-bg: #1C1B18;
+
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+    --scrollbar-track: var(--scrollbar-track-dark);
 
     --overlay: rgba(5, 5, 4, 0.72);
     --shadow-whisper: 0 0 0 1px var(--editor-line), 0 12px 32px rgba(0, 0, 0, 0.48);

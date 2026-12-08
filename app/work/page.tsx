@@ -54,8 +54,7 @@ export default async function WorkPage() {
 
   return (
     <StudioShell
-      eyebrow="ARCHIVE // 02 · PROJECTS"
-      meta={projects.length > 0 ? `${projects.length} PUBLIC PROJECTS` : 'PROJECTS ARCHIVE'}
+      meta={projects.length > 0 ? `共 ${projects.length} 个公开项目` : undefined}
       className="studio-index-page"
       title="开源与实践项目"
       description="业余时间打磨的开源工具、Agent 应用与工程实验。沿着条目入口，可继续访问线上演示或查阅源码仓库。"
@@ -64,10 +63,6 @@ export default async function WorkPage() {
     >
       {projects.length ? (
         <section aria-label="公开项目">
-          <div className="index-register">
-            <span>PROJECTS CATALOGUE · 项目目录</span>
-            <span>{projects.length} 个公开项目</span>
-          </div>
           <PortfolioIndex projects={projects} headingLevel={2} />
         </section>
       ) : (

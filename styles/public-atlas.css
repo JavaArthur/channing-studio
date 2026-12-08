@@ -3,7 +3,7 @@
    "OBSIDIAN & WARM PAPER · PRECISION EDITORIAL ATELIER"
    Applies unified Warm Archival Paper (#F6F4EF) / Obsidian (#0D0D0C)
    continuity across /, /about, /work, /writing, /labs, /tools, /prompts,
-   /category/[slug], /search, and /[slug], including body-portaled search.
+   /category/[slug], /search, and /[slug].
    ========================================================================== */
 
 :root:has(.atlas-home, .public-page, .public-article) {
@@ -19,20 +19,20 @@
   --public-line-strong: var(--editor-line-strong);
   --public-accent: var(--atelier-vermilion);
   --public-accent-hover: var(--atelier-vermilion-hover);
-  --public-serif: var(--font-editorial-serif);
+  --public-serif: var(--font-body);
   --public-mono: var(--font-mono-tech);
-  --site-width: 1360px;
-  --site-gutter: clamp(20px, 4.2vw, 64px);
+  --site-width: 1240px;
+  --site-gutter: clamp(20px, 4vw, 56px);
 }
 
-/* ── Architectural Masthead Bar (SiteHeader) ── */
+/* ── Single-Line Editorial Masthead Bar (SiteHeader) ── */
 :is(.atlas-home, .public-page, .public-article) .public-header {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: color-mix(in srgb, var(--background) 92%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--background) 96%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--editor-line);
 }
 
@@ -41,7 +41,7 @@
   align-items: center;
   justify-content: space-between;
   max-width: var(--site-width);
-  min-height: 72px;
+  min-height: 68px;
   margin-inline: auto;
   padding-inline: var(--site-gutter);
   gap: 20px;
@@ -50,27 +50,27 @@
 :is(.atlas-home, .public-page, .public-article) .public-header .brand {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   color: var(--editor-ink);
   text-decoration: none;
+  flex-shrink: 0;
 }
 
 :is(.atlas-home, .public-page, .public-article) .public-header .brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border: 1px solid var(--editor-line-strong);
   border-radius: var(--radius-xs);
   background: var(--editor-panel);
   color: var(--editor-ink);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  box-shadow: 0 1px 0 var(--editor-line);
-  transition: border-color 150ms ease, transform 150ms ease;
+  transition: border-color var(--duration-fast) var(--ease-out-quart), transform var(--duration-fast) var(--ease-out-quart);
 }
 
 :is(.atlas-home, .public-page, .public-article) .public-header .brand-slash {
@@ -83,57 +83,35 @@
   border-color: var(--atelier-vermilion);
 }
 
-:is(.atlas-home, .public-page, .public-article) .public-header .brand-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  line-height: 1.15;
-}
-
+/* Wordmark commands stronger visual presence than menu links */
 :is(.atlas-home, .public-page, .public-article) .public-header .brand-title {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
   color: var(--editor-ink);
+  white-space: nowrap;
 }
 
-:is(.atlas-home, .public-page, .public-article) .public-header .brand-tag {
-  font-family: var(--public-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  color: var(--stone-gray);
-}
-
-/* Desktop Navigation with Monospace Indices & Vermilion Active Bar */
+/* Desktop Navigation: Clean Single-Line Typographic Hierarchy */
 :is(.atlas-home, .public-page, .public-article) .public-desktop-nav {
   display: flex;
   align-items: center;
-  gap: clamp(6px, 1vw, 14px);
+  gap: clamp(4px, 0.8vw, 12px);
 }
 
 :is(.atlas-home, .public-page, .public-article) .public-nav-link {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding-inline: 12px;
+  padding-inline: 14px;
   border-radius: var(--radius-xs);
   color: var(--editor-muted);
-  font-size: 14px;
+  font-size: 0.9375rem;
   font-weight: 500;
   text-decoration: none;
-  transition: color 140ms ease, background-color 140ms ease;
-}
-
-:is(.atlas-home, .public-page, .public-article) .public-nav-index {
-  font-family: var(--public-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: var(--stone-gray);
-  font-variant-numeric: tabular-nums;
-  transition: color 140ms ease;
+  white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease-out-quart), background-color var(--duration-fast) var(--ease-out-quart);
 }
 
 :is(.atlas-home, .public-page, .public-article) .public-nav-link:hover {
@@ -141,36 +119,37 @@
   background: var(--editor-soft);
 }
 
-:is(.atlas-home, .public-page, .public-article) .public-nav-link:hover .public-nav-index {
-  color: var(--atelier-vermilion);
-}
-
-:is(.atlas-home, .public-page, .public-article) .public-nav-link[data-active] {
+:is(.atlas-home, .public-page, .public-article) .public-nav-link[data-active],
+:is(.atlas-home, .public-page, .public-article) .public-nav-link[aria-current="page"] {
   color: var(--editor-ink);
   font-weight: 600;
-  text-decoration: none;
 }
 
-:is(.atlas-home, .public-page, .public-article) .public-nav-link[data-active] .public-nav-index {
-  color: var(--atelier-vermilion);
-}
-
-:is(.atlas-home, .public-page, .public-article) .public-nav-link[data-active]::after {
+:is(.atlas-home, .public-page, .public-article) .public-nav-link[data-active]::after,
+:is(.atlas-home, .public-page, .public-article) .public-nav-link[aria-current="page"]::after {
   content: "";
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 5px;
+  left: 14px;
+  right: 14px;
+  bottom: 6px;
   height: 2px;
   border-radius: 1px;
   background: var(--atelier-vermilion);
 }
 
-/* Tactile Command Controls: ⌘K Search Pill + Theme Toggle + Mobile Trigger */
+@media (forced-colors: active) {
+  :is(.atlas-home, .public-page, .public-article) .public-nav-link[data-active]::after,
+  :is(.atlas-home, .public-page, .public-article) .public-nav-link[aria-current="page"]::after {
+    background: CanvasText;
+  }
+}
+
+/* Tactile Header Controls: ⌘K Search + Theme Toggle + Mobile Trigger */
 :is(.atlas-home, .public-page, .public-article) .public-header-controls {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 :is(.atlas-home, .public-page, .public-article) .public-header-controls [aria-label="搜索"] {
@@ -185,13 +164,18 @@
   border-radius: var(--radius-xs);
   background: var(--editor-panel);
   color: var(--editor-muted);
-  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  transition: border-color var(--duration-fast) var(--ease-out-quart), color var(--duration-fast) var(--ease-out-quart), background-color var(--duration-fast) var(--ease-out-quart), transform var(--duration-fast) var(--ease-out-quart);
 }
 
 :is(.atlas-home, .public-page, .public-article) .public-header-controls [aria-label="搜索"]:hover {
   border-color: var(--editor-line-strong);
   color: var(--editor-ink);
   background: var(--editor-soft);
+}
+
+:is(.atlas-home, .public-page, .public-article) .public-header-controls [aria-label="搜索"]:active,
+:is(.atlas-home, .public-page, .public-article) :is(.color-mode-toggle, .public-menu-toggle):active {
+  transform: scale(0.97);
 }
 
 @media (min-width: 640px) {
@@ -203,16 +187,15 @@
     content: "⌘K";
     display: inline-flex;
     align-items: center;
-    padding: 1px 5px;
-    border: 1px solid var(--editor-line-strong);
+    padding: 1px 6px;
+    border: 1px solid var(--editor-line);
     border-radius: 3px;
     background: var(--editor-soft);
     color: var(--stone-gray);
     font-family: var(--public-mono);
-    font-size: 10.5px;
+    font-size: 0.75rem;
     font-weight: 500;
     line-height: 1.35;
-    letter-spacing: 0.03em;
   }
 }
 
@@ -227,7 +210,7 @@
   border-radius: var(--radius-xs);
   background: var(--editor-panel);
   color: var(--editor-muted);
-  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  transition: border-color var(--duration-fast) var(--ease-out-quart), color var(--duration-fast) var(--ease-out-quart), background-color var(--duration-fast) var(--ease-out-quart), transform var(--duration-fast) var(--ease-out-quart);
 }
 
 :is(.atlas-home, .public-page, .public-article) :is(.color-mode-toggle, .public-menu-toggle):hover,
@@ -242,7 +225,7 @@
 }
 
 /* Mobile Navigation Drawer */
-@media (max-width: 959px) {
+@media (max-width: 900px) {
   :is(.atlas-home, .public-page, .public-article) .public-desktop-nav {
     display: none;
   }
@@ -255,7 +238,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    padding: 14px var(--site-gutter) 20px;
+    padding: 14px var(--site-gutter) 18px;
     border-top: 1px solid var(--editor-line);
     background: var(--editor-panel);
   }
@@ -267,24 +250,22 @@
     background: var(--background);
   }
 
-  :is(.atlas-home, .public-page, .public-article) .public-mobile-nav .public-nav-link[data-active] {
+  :is(.atlas-home, .public-page, .public-article) .public-mobile-nav .public-nav-link[data-active],
+  :is(.atlas-home, .public-page, .public-article) .public-mobile-nav .public-nav-link[aria-current="page"] {
     border-color: var(--atelier-vermilion-line);
     background: var(--atelier-vermilion-soft);
   }
 
-  :is(.atlas-home, .public-page, .public-article) .public-mobile-nav .public-nav-link[data-active]::after {
+  :is(.atlas-home, .public-page, .public-article) .public-mobile-nav .public-nav-link[data-active]::after,
+  :is(.atlas-home, .public-page, .public-article) .public-mobile-nav .public-nav-link[aria-current="page"]::after {
     display: none;
   }
 }
 
 @media (max-width: 640px) {
   :is(.atlas-home, .public-page, .public-article) .public-header-inner {
-    min-height: 64px;
+    min-height: 60px;
     gap: 10px;
-  }
-
-  :is(.atlas-home, .public-page, .public-article) .public-header .brand-tag {
-    display: none;
   }
 
   :is(.atlas-home, .public-page, .public-article) .public-header-controls {
@@ -292,60 +273,17 @@
   }
 }
 
-/* ── Unified Monograph Subpage Masthead (StudioShell) ── */
+/* ── Unified Subpage Masthead (StudioShell) — Starts directly with H1 ── */
 .public-page .studio-page-main {
   max-width: var(--site-width);
   padding-inline: var(--site-gutter);
-  padding-top: clamp(24px, 3.2vw, 44px);
+  padding-top: clamp(32px, 4.4vw, 56px);
   padding-bottom: clamp(56px, 7vw, 96px);
 }
 
 .public-page .studio-page-heading {
-  padding-bottom: clamp(28px, 4.2vw, 52px);
+  padding-bottom: clamp(24px, 3.6vw, 44px);
   border-bottom: 2px solid var(--editor-ink);
-}
-
-.public-page-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  padding-bottom: 16px;
-  margin-bottom: clamp(20px, 2.6vw, 32px);
-  border-bottom: 1px solid var(--editor-line);
-}
-
-.public-page-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0;
-  font-family: var(--public-mono);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1.5;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--atelier-vermilion);
-}
-
-.public-eyebrow-tick {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  background: var(--atelier-vermilion);
-  border-radius: 1px;
-  flex-shrink: 0;
-}
-
-.public-page-meta {
-  font-family: var(--public-mono);
-  font-size: 11.5px;
-  line-height: 1.5;
-  letter-spacing: 0.06em;
-  font-variant-numeric: tabular-nums;
-  color: var(--stone-gray);
 }
 
 .studio-page-heading-body {
@@ -358,51 +296,61 @@
 .public-page .studio-page-title {
   margin: 0;
   max-width: 16em;
-  font-size: clamp(34px, 4.8vw, 64px);
-  font-weight: 600;
-  line-height: 1.14;
-  letter-spacing: -0.038em;
+  font-size: clamp(2rem, 1.2rem + 2.4vw, 3.1rem);
+  font-weight: 650;
+  line-height: 1.16;
+  letter-spacing: -0.035em;
   color: var(--editor-ink);
   text-wrap: balance;
 }
 
+.studio-page-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
 .public-page .studio-page-description {
   margin: 0;
-  max-width: 44ch;
-  justify-self: start;
-  font-size: clamp(15px, 1.12vw, 17px);
-  line-height: 1.85;
+  max-width: 48ch;
+  font-size: var(--type-body);
+  line-height: 1.8;
   color: var(--editor-muted);
   text-wrap: pretty;
 }
 
+.public-page-meta {
+  margin: 0;
+  font-size: var(--type-meta);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--stone-gray);
+}
+
 .public-page .public-page-content {
-  margin-top: clamp(28px, 3.6vw, 48px);
+  margin-top: clamp(28px, 3.6vw, 44px);
 }
 
 @media (max-width: 860px) {
   .studio-page-heading-body {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: 14px;
   }
 }
 
 @media (max-width: 640px) {
   .public-page .studio-page-title {
-    font-size: clamp(30px, 8.6vw, 42px);
+    font-size: clamp(1.75rem, 1.25rem + 2.5vw, 2.25rem);
     line-height: 1.2;
-  }
-
-  .public-page .studio-page-description {
-    font-size: 15px;
   }
 }
 
-/* ── Signature Studio Colophon (SiteFooter) ── */
+/* ── Quiet Editorial Colophon (SiteFooter) ── */
 :is(.atlas-home, .public-page, .public-article) .public-footer {
   margin-top: auto;
   background: var(--atelier-rail);
-  border-top: 1px solid var(--editor-line-strong);
+  border-top: 1px solid var(--editor-line);
   color: var(--editor-ink);
 }
 
@@ -414,35 +362,27 @@
   padding-block: clamp(32px, 4.5vw, 52px) clamp(24px, 3vw, 36px);
 }
 
-.public-colophon-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--editor-line);
-  font-family: var(--public-mono);
-  font-size: 11px;
-  letter-spacing: 0.09em;
-  color: var(--stone-gray);
-}
-
 .public-colophon-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.85fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) minmax(0, 1fr);
   gap: clamp(28px, 4vw, 64px);
-  padding-block: clamp(28px, 3.8vw, 42px);
+  padding-bottom: clamp(28px, 3.6vw, 40px);
 }
 
 .public-colophon-signature {
   min-width: 0;
 }
 
+/* Override legacy hallmark.css `.public-footer nav { display: flex }` */
+.public-footer .public-colophon-column {
+  display: block;
+  min-width: 0;
+}
+
 .public-colophon-brand {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   text-decoration: none;
   color: var(--editor-ink);
 }
@@ -457,7 +397,7 @@
   border-radius: var(--radius-xs);
   background: var(--editor-panel);
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -468,7 +408,7 @@
 
 .public-colophon-wordmark {
   font-family: var(--font-body);
-  font-size: clamp(22px, 2.2vw, 26px);
+  font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
@@ -479,26 +419,23 @@
 
 .public-colophon-role {
   margin: 12px 0 0;
-  font-size: 14px;
-  line-height: 1.75;
+  font-size: var(--type-body);
+  line-height: 1.7;
   color: var(--article-body);
 }
 
 .public-colophon-note {
   margin: 6px 0 0;
-  font-family: var(--public-mono);
-  font-size: 12px;
-  line-height: 1.7;
+  font-size: var(--type-meta);
+  line-height: 1.65;
   color: var(--stone-gray);
 }
 
 .public-colophon-heading {
-  margin: 0 0 12px;
-  font-family: var(--public-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.09em;
-  color: var(--atelier-vermilion);
+  margin: 0 0 10px;
+  font-size: var(--type-meta);
+  font-weight: 600;
+  color: var(--editor-ink);
 }
 
 .public-colophon-links {
@@ -513,20 +450,15 @@
   gap: 5px;
   min-height: 44px;
   color: var(--editor-muted);
-  font-size: 13.5px;
+  font-size: 0.9375rem;
   text-decoration: none;
-  transition: color 140ms ease;
+  transition: color var(--duration-fast) var(--ease-out-quart);
 }
 
 .public-colophon-links a:hover {
   color: var(--atelier-vermilion);
   text-decoration: underline;
-  text-underline-offset: 0.26em;
-}
-
-.public-colophon-links .public-colophon-vault {
-  color: var(--editor-ink);
-  font-weight: 500;
+  text-underline-offset: 0.24em;
 }
 
 .public-colophon-bottom {
@@ -535,11 +467,10 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 24px;
-  padding-top: 18px;
+  padding-top: 20px;
   border-top: 1px solid var(--editor-line);
-  font-family: var(--public-mono);
-  font-size: 11px;
-  letter-spacing: 0.05em;
+  font-size: var(--type-meta);
+  font-variant-numeric: tabular-nums;
   color: var(--stone-gray);
 }
 
@@ -561,10 +492,41 @@
 }
 
 /* ── Distraction-Free Monograph Article Reader (app/[slug]) ── */
+.article-reading-progress {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes article-grow-progress {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .article-reading-progress {
+      display: block;
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline: 0;
+      z-index: 50;
+      height: 2px;
+      background: var(--atelier-vermilion);
+      transform-origin: 0 50%;
+      pointer-events: none;
+      animation: article-grow-progress auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
 .public-article .article-main {
-  max-width: 780px;
+  max-width: 760px;
   padding-inline: var(--site-gutter);
-  padding-top: clamp(32px, 4.5vw, 60px);
+  padding-top: clamp(28px, 4vw, 56px);
   padding-bottom: clamp(56px, 7vw, 96px);
 }
 
@@ -574,12 +536,10 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 20px;
-  padding-bottom: 14px;
-  margin-bottom: clamp(22px, 3vw, 34px);
+  padding-bottom: 12px;
+  margin-bottom: clamp(20px, 2.8vw, 32px);
   border-bottom: 1px solid var(--editor-line);
-  font-family: var(--public-mono);
-  font-size: 11.5px;
-  letter-spacing: 0.07em;
+  font-size: var(--type-meta);
   color: var(--stone-gray);
 }
 
@@ -589,10 +549,10 @@
   gap: 6px;
   min-height: 44px;
   color: var(--editor-muted);
-  font-family: var(--public-mono);
-  font-size: 12px;
+  font-size: var(--type-meta);
+  font-weight: 500;
   text-decoration: none;
-  transition: color 140ms ease;
+  transition: color var(--duration-fast) var(--ease-out-quart);
 }
 
 .article-back-link:hover {
@@ -600,14 +560,14 @@
 }
 
 .public-article .article-header {
-  padding-bottom: clamp(24px, 3.5vw, 36px);
+  padding-bottom: clamp(24px, 3.2vw, 34px);
   margin-bottom: clamp(28px, 4vw, 44px);
   border-bottom: 2px solid var(--editor-ink);
 }
 
 .public-article .article-display-title {
-  font-weight: 600;
-  font-size: clamp(28px, 3.8vw, 46px);
+  font-weight: 650;
+  font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
   line-height: 1.24;
   letter-spacing: -0.03em;
   color: var(--article-heading);
@@ -618,30 +578,23 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  margin-top: 18px;
-  font-family: var(--public-mono);
-  font-size: 12px;
+  gap: 8px 12px;
+  margin-top: 16px;
+  font-size: var(--type-meta);
   font-variant-numeric: tabular-nums;
   color: var(--stone-gray);
 }
 
-.article-category-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border: 1px solid var(--atelier-vermilion-line);
-  border-radius: var(--radius-xs);
-  background: var(--atelier-vermilion-soft);
+.article-category-link {
   color: var(--atelier-vermilion);
-  font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: none;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: color var(--duration-fast) var(--ease-out-quart);
 }
 
-.article-category-chip:hover {
-  border-color: var(--atelier-vermilion);
+.article-category-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
 }
 
 .article-provenance {
@@ -651,18 +604,16 @@
   gap: 8px 10px;
   margin-top: 16px;
   padding: 10px 14px;
-  border: 1px solid var(--editor-line);
   border-left: 2px solid var(--atelier-vermilion);
-  border-radius: var(--radius-xs);
   background: var(--editor-panel);
-  font-size: 12.5px;
+  font-size: var(--type-meta);
   color: var(--editor-muted);
 }
 
 .public-article .rich-content {
-  max-width: 68ch;
-  font-size: clamp(16px, 1.08vw, 17.5px);
-  line-height: 1.95;
+  max-width: 65ch;
+  font-size: var(--type-body);
+  line-height: 1.9;
 }
 
 .article-endmark {
@@ -674,8 +625,7 @@
   margin-top: clamp(40px, 5vw, 60px);
   padding-top: 20px;
   border-top: 1px solid var(--editor-line);
-  font-family: var(--public-mono);
-  font-size: 12px;
+  font-size: var(--type-meta);
   color: var(--stone-gray);
 }
 
@@ -691,9 +641,10 @@
   gap: 6px;
   min-height: 44px;
   color: var(--editor-ink);
+  font-weight: 500;
   text-decoration: none;
   border-bottom: 1px solid var(--editor-line-strong);
-  transition: color 140ms ease, border-color 140ms ease;
+  transition: color var(--duration-fast) var(--ease-out-quart), border-color var(--duration-fast) var(--ease-out-quart);
 }
 
 .article-endmark-links a:hover {

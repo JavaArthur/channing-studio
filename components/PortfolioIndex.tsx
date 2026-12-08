@@ -41,7 +41,7 @@ export function PortfolioIndex({
 
             <div className="index-project-main">
               <div className="index-project-topline">
-                <span className="index-slug">ID // {project.slug}</span>
+                <span className="index-slug">{project.slug}</span>
                 <span className="index-status" data-status={project.status}>
                   {PORTFOLIO_STATUS_LABELS[project.status]}
                 </span>
@@ -51,7 +51,7 @@ export function PortfolioIndex({
                 {href ? (
                   <StudioLink href={href} className="index-title-link">
                     <span>{project.title}</span>
-                    <ArrowUpRight size={20} aria-hidden="true" />
+                    <ArrowUpRight size={19} aria-hidden="true" />
                   </StudioLink>
                 ) : (
                   project.title
