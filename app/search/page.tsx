@@ -64,7 +64,7 @@ export default async function SearchPage({
   const requestTheme = await resolveRequestTheme(defaultTheme)
 
   return (
-    <div className="public-page min-h-[100dvh] flex flex-col bg-[var(--background)]">
+    <div className="public-page min-h-screen flex flex-col bg-[var(--background)]">
       <SiteHeader
         initialTheme={requestTheme}
         navLinks={navLinks}
@@ -77,6 +77,16 @@ export default async function SearchPage({
         className="page-main public-archive-main flex-1 w-full"
       >
         <header className="public-archive-heading">
+          <div className="public-page-strip">
+            <p className="public-page-eyebrow">
+              <span className="public-eyebrow-tick" aria-hidden="true" />
+              INDEX // SEARCH ARCHIVE
+            </p>
+            <span className="public-page-meta">
+              {query ? `${posts.length} MATCHES` : 'FULL-TEXT QUERY'}
+            </span>
+          </div>
+
           <h1>搜索文章</h1>
 
           <form
@@ -85,7 +95,7 @@ export default async function SearchPage({
             role="search"
             className="public-search-form"
           >
-            <label htmlFor="public-search-query">搜索关键词</label>
+            <label htmlFor="public-search-query">SEARCH KEYWORD // 搜索关键词</label>
             <div className="public-search-fields">
               <input
                 id="public-search-query"
@@ -94,7 +104,7 @@ export default async function SearchPage({
                 defaultValue={query}
                 placeholder="AI、Agent、Java、工程实践…"
               />
-              <button type="submit">搜索</button>
+              <button type="submit">检索档案</button>
             </div>
           </form>
 

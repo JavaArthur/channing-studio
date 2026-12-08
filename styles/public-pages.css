@@ -5,7 +5,6 @@
 
 .public-page :is(h1, h2, h3) {
   font-family: var(--font-body);
-  text-wrap: balance;
 }
 
 .public-page main :is(h2, h3) {
@@ -20,9 +19,16 @@
 }
 
 .public-page .studio-card-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--atelier-vermilion-line);
+  border-radius: var(--radius-xs);
+  background: var(--atelier-vermilion-soft);
   color: var(--atelier-vermilion);
-  font-size: var(--type-meta);
-  font-weight: 600;
+  font-family: var(--font-mono-tech);
+  font-size: 11px;
+  font-weight: 500;
   line-height: 1.5;
 }
 
@@ -35,13 +41,11 @@
   min-height: 44px;
   padding: 0 14px;
   border-radius: var(--radius-xs);
-  font-size: var(--type-meta);
-  font-weight: 600;
-  transition: border-color var(--duration-fast) var(--ease-out-quart), background-color var(--duration-fast) var(--ease-out-quart), color var(--duration-fast) var(--ease-out-quart), transform var(--duration-fast) var(--ease-out-quart);
-}
-
-.studio-button:active:not(:disabled) {
-  transform: scale(0.98);
+  font-family: var(--font-mono-tech);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 
 .studio-button-secondary {
@@ -56,7 +60,7 @@
   color: var(--atelier-vermilion);
 }
 
-/* Calm Editorial Empty State */
+/* Architectural Empty State */
 .public-page .studio-empty-state {
   display: flex;
   flex-direction: column;
@@ -71,16 +75,15 @@
 
 .public-page .studio-empty-state > p {
   margin: 0;
-  font-size: var(--type-heading);
+  font-size: 1.1875rem;
   font-weight: 600;
   color: var(--editor-ink);
 }
 
 .public-page .studio-empty-state > span {
-  font-size: var(--type-body);
-  line-height: 1.78;
+  font-size: 0.95rem;
+  line-height: 1.8;
   color: var(--editor-muted);
-  text-wrap: pretty;
 }
 
 .public-page .studio-empty-state a,
@@ -90,11 +93,11 @@
   gap: 6px;
   min-height: 44px;
   color: var(--atelier-vermilion);
-  font-size: var(--type-meta);
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 500;
   text-decoration: none;
   border-bottom: 1px solid var(--atelier-vermilion-line);
-  transition: border-color var(--duration-fast) var(--ease-out-quart), color var(--duration-fast) var(--ease-out-quart);
+  transition: border-color 140ms ease, color 140ms ease;
 }
 
 .public-page .studio-empty-state a:hover,
@@ -109,53 +112,55 @@
   margin-top: 4px;
 }
 
-/* ── Connected Segmented Resource Tabs (/tools & /prompts) ── */
+/* ── Resource Switcher Tabs (/tools & /prompts) ── */
 .public-resource-tabs {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px;
+  gap: 8px;
   margin-bottom: 24px;
-  border: 1px solid var(--editor-line);
-  border-radius: var(--radius-sm);
-  background: var(--atelier-rail);
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--editor-line);
 }
 
 .public-resource-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 16px;
+  border: 1px solid transparent;
   border-radius: var(--radius-xs);
   color: var(--editor-muted);
-  font-size: 0.9375rem;
+  font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
-  transition: color var(--duration-fast) var(--ease-out-quart), background-color var(--duration-fast) var(--ease-out-quart);
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
 }
 
 .public-resource-tab:hover {
   color: var(--editor-ink);
+  background: var(--editor-soft);
 }
 
 .public-resource-tab[aria-current="page"] {
+  border-color: var(--editor-line-strong);
   background: var(--editor-panel);
   color: var(--editor-ink);
   font-weight: 600;
-  box-shadow: 0 0 0 1px var(--editor-line-strong);
+  box-shadow: inset 0 -2px 0 var(--atelier-vermilion);
 }
 
-/* ── Engineering Prompt Card (PromptCard, Container-Aware) ── */
+/* ── Engineering Prompt Specimen Sheet (PromptCard) ── */
 .public-prompt-card {
   position: relative;
   min-width: 0;
-  container-type: inline-size;
   padding: clamp(20px, 2.6vw, 28px);
   background: var(--editor-panel);
   border: 1px solid var(--editor-line);
   border-top: 2px solid var(--editor-ink);
-  transition: border-color var(--duration-fast) var(--ease-out-quart);
+  border-radius: var(--radius-xs);
+  transition: border-color 150ms ease;
 }
 
 .public-prompt-card:target {
@@ -178,42 +183,52 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 14px;
-  font-size: var(--type-meta);
+  gap: 8px 12px;
 }
 
-.public-prompt-category {
-  color: var(--atelier-vermilion);
-  font-weight: 600;
-}
-
-.public-prompt-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--type-meta);
+.public-prompt-specid {
+  font-family: var(--font-mono-tech);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   color: var(--stone-gray);
 }
 
 .public-prompt-title {
   margin-top: 16px;
-  font-size: var(--type-heading);
-  font-weight: 650;
-  line-height: 1.35;
-  letter-spacing: -0.022em;
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
   color: var(--editor-ink);
 }
 
 .public-prompt-card .studio-card-description {
   margin-top: 10px;
-  max-width: 62ch;
-  font-size: var(--type-body);
-  line-height: 1.8;
+  max-width: 60ch;
+  font-size: 0.96875rem;
+  line-height: 1.85;
   color: var(--article-body);
-  text-wrap: pretty;
+}
+
+.public-prompt-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 16px;
+}
+
+.public-prompt-card .studio-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--editor-line);
+  border-radius: var(--radius-xs);
+  background: var(--editor-soft);
+  font-family: var(--font-mono-tech);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--editor-muted);
 }
 
 .public-prompt-disclosure {
@@ -233,9 +248,9 @@
   background: var(--editor-soft);
   cursor: pointer;
   color: var(--editor-ink);
-  font-size: 0.9375rem;
+  font-size: 13.5px;
   font-weight: 500;
-  transition: border-color var(--duration-fast) var(--ease-out-quart), color var(--duration-fast) var(--ease-out-quart);
+  transition: border-color 140ms ease, color 140ms ease;
 }
 
 .public-prompt-summary::-webkit-details-marker {
@@ -247,14 +262,23 @@
   color: var(--atelier-vermilion);
 }
 
-.public-prompt-summary-toggle::after {
-  content: "+";
+.public-prompt-summary-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-mono-tech);
-  font-size: 1rem;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--stone-gray);
+}
+
+.public-prompt-summary-code::after {
+  content: "+";
+  font-size: 14px;
   color: var(--atelier-vermilion);
 }
 
-.public-prompt-disclosure[open] .public-prompt-summary-toggle::after {
+.public-prompt-disclosure[open] .public-prompt-summary-code::after {
   content: "−";
 }
 
@@ -271,8 +295,8 @@
   background: var(--editor-code-bg);
   color: var(--article-body);
   font-family: var(--font-mono-tech);
-  font-size: 0.875rem;
-  line-height: 1.78;
+  font-size: 13.5px;
+  line-height: 1.8;
 }
 
 .public-prompt-source {
@@ -281,10 +305,10 @@
 
 /* ── Category & Search Archive Ledgers (/category/[slug] & /search) ── */
 .public-page .public-archive-main {
-  max-width: 960px;
+  max-width: 980px;
   margin-inline: auto;
   padding-inline: var(--site-gutter);
-  padding-top: clamp(32px, 4.4vw, 56px);
+  padding-top: clamp(24px, 3.2vw, 44px);
   padding-bottom: clamp(56px, 7vw, 96px);
 }
 
@@ -295,30 +319,33 @@
 
 .public-archive-heading h1 {
   margin: 0;
-  font-size: clamp(2rem, 1.2rem + 2.4vw, 3.1rem);
-  font-weight: 650;
+  font-size: clamp(32px, 4.4vw, 54px);
+  font-weight: 600;
   line-height: 1.18;
   letter-spacing: -0.035em;
   color: var(--editor-ink);
+  text-wrap: balance;
 }
 
 .public-archive-heading > p {
   margin-top: 14px;
-  font-size: var(--type-body);
-  line-height: 1.78;
+  font-size: 15px;
+  line-height: 1.8;
   color: var(--editor-muted);
 }
 
 .public-search-form {
-  margin-top: 22px;
+  margin-top: 24px;
 }
 
 .public-search-form label {
   display: block;
   margin-bottom: 8px;
-  font-size: var(--type-meta);
-  font-weight: 500;
-  color: var(--editor-muted);
+  font-family: var(--font-mono-tech);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--stone-gray);
 }
 
 .public-search-fields {
@@ -335,8 +362,8 @@
   border-radius: var(--radius-xs);
   background: var(--editor-panel);
   color: var(--editor-ink);
-  font-size: var(--type-body);
-  transition: border-color var(--duration-fast) var(--ease-out-quart);
+  font-size: 15px;
+  transition: border-color 140ms ease;
 }
 
 .public-search-fields input:focus {
@@ -349,18 +376,14 @@
   border-radius: var(--radius-xs);
   background: var(--cta-bg);
   color: var(--cta-ink);
-  font-size: 0.9375rem;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
-  transition: background-color var(--duration-fast) var(--ease-out-quart), transform var(--duration-fast) var(--ease-out-quart);
+  transition: background-color 140ms ease;
 }
 
 .public-search-fields button:hover {
   background: var(--cta-bg-hover);
-}
-
-.public-search-fields button:active {
-  transform: scale(0.98);
 }
 
 .public-archive-list {
@@ -370,14 +393,14 @@
 .public-archive-entry {
   padding-block: 24px;
   border-bottom: 1px solid var(--editor-line);
-  transition: background-color var(--duration-fast) var(--ease-out-quart);
+  transition: background-color 140ms ease;
 }
 
 .public-archive-entry h2 {
   margin: 0;
-  font-size: var(--type-heading);
+  font-size: clamp(19px, 2vw, 24px);
   font-weight: 600;
-  line-height: 1.38;
+  line-height: 1.45;
   letter-spacing: -0.02em;
   color: var(--editor-ink);
 }
@@ -399,7 +422,7 @@
   align-items: center;
   text-decoration: none;
   color: var(--editor-ink);
-  transition: color var(--duration-fast) var(--ease-out-quart);
+  transition: color 140ms ease;
 }
 
 .public-article-link:hover {
@@ -421,18 +444,18 @@
   margin-top: 8px;
   max-width: 64ch;
   color: var(--editor-muted);
-  font-size: var(--type-body);
-  line-height: 1.78;
-  text-wrap: pretty;
+  font-size: 15px;
+  line-height: 1.85;
 }
 
 .public-entry-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: 8px 16px;
   margin-top: 12px;
-  font-size: var(--type-meta);
+  font-family: var(--font-mono-tech);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--stone-gray);
 }
@@ -442,7 +465,6 @@
   display: inline-flex;
   align-items: center;
   color: var(--atelier-vermilion);
-  font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 0.25em;
 }

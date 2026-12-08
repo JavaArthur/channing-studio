@@ -98,7 +98,7 @@ export default async function CategoryPage({
   const requestTheme = await resolveRequestTheme(headerData.defaultTheme)
 
   return (
-    <div className="public-page min-h-[100dvh] flex flex-col bg-[var(--background)]">
+    <div className="public-page min-h-screen flex flex-col bg-[var(--background)]">
       <SiteHeader
         initialTheme={requestTheme}
         navLinks={headerData.navLinks}
@@ -112,6 +112,13 @@ export default async function CategoryPage({
         className="page-main public-archive-main flex-1 w-full"
       >
         <header className="public-archive-heading">
+          <div className="public-page-strip">
+            <p className="public-page-eyebrow">
+              <span className="public-eyebrow-tick" aria-hidden="true" />
+              INDEX // CATEGORY ARCHIVE
+            </p>
+            <span className="public-page-meta">{totalCount} ENTRIES</span>
+          </div>
           <h1>{category.name}</h1>
           <p>分类公开文章归档 · 共 {totalCount} 篇</p>
         </header>
@@ -152,8 +159,7 @@ export default async function CategoryPage({
                       >
                         {formatDate(post.published_at)}
                       </time>
-                      <span aria-hidden="true">·</span>
-                      <span className="article-category-link">
+                      <span className="article-category-chip">
                         {category.name}
                       </span>
                     </div>

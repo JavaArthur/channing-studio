@@ -1,11 +1,12 @@
 /* ==========================================================================
    Channing Studio · Monograph Index & Arsenal Directories
    (/work, /writing, /labs, /tools, /prompts)
-   3-size body scale + container-query responsive items + plain typography.
+   "OBSIDIAN & WARM PAPER · PRECISION EDITORIAL ATELIER"
    ========================================================================== */
 
 .studio-index-page {
   --index-mono: var(--font-mono-tech);
+  --index-serif: var(--font-editorial-serif);
 }
 
 .studio-index-page :is(.index-projects, .index-writing-list, .index-lab-list, .index-tags) {
@@ -26,27 +27,45 @@
   overflow-wrap: anywhere;
 }
 
-.studio-index-page .index-meta {
-  font-size: var(--type-meta);
-  line-height: 1.5;
+/* Ledger Register Strip */
+.studio-index-page .index-register {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--editor-line-strong);
+  font-family: var(--index-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.05em;
   font-variant-numeric: tabular-nums;
+  color: var(--stone-gray);
+}
+
+.studio-index-page .index-meta {
+  font-family: var(--index-mono);
+  font-size: 12px;
+  line-height: 1.6;
   color: var(--stone-gray);
 }
 
 /* ── Systems Archive (/work · PortfolioIndex) ── */
 .studio-index-page .index-project {
   display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr) 9.5rem;
+  grid-template-columns: 4.25rem minmax(0, 1fr) 9.5rem;
   gap: clamp(16px, 3vw, 44px);
-  padding-block: clamp(24px, 3.4vw, 38px);
+  padding-block: clamp(26px, 3.6vw, 40px);
   border-bottom: 1px solid var(--editor-line);
 }
 
 .studio-index-page .index-project-number {
   color: var(--atelier-vermilion);
-  font-size: var(--type-heading);
-  font-weight: 600;
-  line-height: 1.2;
+  font-family: var(--index-serif);
+  font-size: clamp(32px, 3.2vw, 42px);
+  font-weight: 500;
+  line-height: 1;
   padding-top: 2px;
   font-variant-numeric: tabular-nums;
 }
@@ -56,23 +75,28 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 16px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .studio-index-page .index-slug {
   font-family: var(--index-mono);
-  font-size: var(--type-meta);
+  font-size: 12px;
+  letter-spacing: 0.04em;
   color: var(--stone-gray);
 }
 
-/* Plain typographic status indicator (no decorative capsule) */
 .studio-index-page .index-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--editor-line);
+  border-radius: 999px;
+  background: var(--editor-panel);
   color: var(--editor-muted);
-  font-size: var(--type-meta);
-  font-weight: 500;
+  font-family: var(--index-mono);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .studio-index-page .index-status::before {
@@ -93,66 +117,69 @@
 
 .studio-index-page .index-project-title {
   margin: 0;
-  font-size: var(--type-heading);
+  font-size: clamp(22px, 2.5vw, 30px);
   line-height: 1.32;
-  font-weight: 650;
-  letter-spacing: -0.024em;
+  font-weight: 600;
+  letter-spacing: -0.028em;
   color: var(--editor-ink);
 }
 
 .studio-index-page .index-title-link {
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 10px;
   text-decoration: none;
   color: inherit;
-  transition: color var(--duration-fast) var(--ease-out-quart);
+  transition: color 140ms ease;
 }
 
 .studio-index-page .index-title-link svg {
   flex-shrink: 0;
   color: var(--stone-gray);
-  transition: color var(--duration-fast) var(--ease-out-quart), transform var(--duration-fast) var(--ease-out-quart);
+  transition: color 140ms ease, transform 140ms ease;
 }
 
 .studio-index-page .index-project-summary {
-  max-width: 60ch;
-  margin-top: 10px;
+  max-width: 56ch;
+  margin-top: 12px;
   color: var(--article-body);
-  font-size: var(--type-body);
-  line-height: 1.8;
-  text-wrap: pretty;
+  font-size: 15.5px;
+  line-height: 1.88;
 }
 
 .studio-index-page .index-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 14px;
-  font-size: var(--type-meta);
-  color: var(--stone-gray);
+  gap: 6px 8px;
+  margin-top: 16px;
 }
 
-.studio-index-page .index-tags li::before {
-  content: "/ ";
-  color: var(--atelier-vermilion);
+.studio-index-page .index-tags li {
+  padding: 2px 8px;
+  border: 1px solid var(--editor-line);
+  border-radius: var(--radius-xs);
+  background: var(--editor-panel);
+  font-family: var(--index-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--editor-muted);
 }
 
 .studio-index-page .index-location {
   display: block;
-  margin-top: 10px;
+  margin-top: 12px;
   color: var(--stone-gray);
   font-family: var(--index-mono);
-  font-size: var(--type-meta);
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .studio-index-page .index-project-links {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding-top: 4px;
+  gap: 6px;
+  padding-top: 6px;
 }
 
 .studio-index-page .index-text-link {
@@ -161,101 +188,120 @@
   gap: 6px;
   min-height: 44px;
   color: var(--editor-ink);
-  font-size: var(--type-meta);
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
   text-decoration: none;
   border-bottom: 1px solid var(--editor-line-strong);
-  transition: color var(--duration-fast) var(--ease-out-quart), border-color var(--duration-fast) var(--ease-out-quart);
+  transition: color 140ms ease, border-color 140ms ease;
 }
 
 /* ── Writing Ledger (/writing) ── */
 .studio-index-page .index-writing-entry {
   display: grid;
-  grid-template-columns: 11.5rem minmax(0, 1fr) 1.5rem;
+  grid-template-columns: 10.5rem minmax(0, 1fr) 1.5rem;
   align-items: start;
   gap: clamp(16px, 2.8vw, 36px);
-  padding: 24px 12px 24px 0;
+  padding: 26px 14px 26px 0;
   border-bottom: 1px solid var(--editor-line);
   text-decoration: none;
   color: inherit;
-  transition: background-color var(--duration-fast) var(--ease-out-quart), padding-left var(--duration-fast) var(--ease-out-quart);
+  transition: background-color 150ms ease, padding-left 150ms ease;
 }
 
 .studio-index-page .index-writing-meta-col {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-top: 4px;
+  padding-top: 3px;
+}
+
+.studio-index-page .index-writing-num {
+  font-family: var(--index-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--atelier-vermilion);
 }
 
 .studio-index-page .index-writing-date {
-  font-size: var(--type-meta);
+  font-family: var(--index-mono);
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   color: var(--stone-gray);
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 .studio-index-page .index-category {
-  font-size: var(--type-meta);
-  font-weight: 600;
-  color: var(--atelier-vermilion);
-  line-height: 1.5;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  margin-bottom: 10px;
+  border: 1px solid var(--editor-line);
+  border-radius: var(--radius-xs);
+  background: var(--editor-panel);
+  font-family: var(--index-mono);
+  font-size: 11px;
+  color: var(--editor-muted);
 }
 
 .studio-index-page :is(.index-writing-entry, .index-lab-entry) h2 {
   margin: 0;
-  font-size: var(--type-heading);
-  line-height: 1.38;
+  font-size: clamp(19px, 2.1vw, 25px);
+  line-height: 1.45;
   font-weight: 600;
   letter-spacing: -0.022em;
   color: var(--editor-ink);
-  transition: color var(--duration-fast) var(--ease-out-quart);
+  transition: color 140ms ease;
 }
 
 .studio-index-page :is(.index-writing-entry, .index-lab-entry) p {
-  max-width: 60ch;
+  max-width: 58ch;
   margin-top: 8px;
   color: var(--editor-muted);
-  font-size: var(--type-body);
-  line-height: 1.78;
-  text-wrap: pretty;
+  font-size: 15px;
+  line-height: 1.85;
 }
 
 .studio-index-page .index-entry-arrow {
   margin-top: 6px;
   color: var(--stone-gray);
-  transition: color var(--duration-fast) var(--ease-out-quart), transform var(--duration-fast) var(--ease-out-quart);
+  transition: color 150ms ease, transform 150ms ease;
 }
 
-/* ── Filter Strip & Resource Sections (/tools & /prompts) ── */
+/* ── Arsenal Filter Strip & Resource Sections (/tools & /prompts) ── */
 .studio-index-page .index-contents {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 20px;
+  gap: 8px;
   padding-block: 4px 16px;
-  border-bottom: 1px solid var(--editor-line);
 }
 
 .studio-index-page .index-contents a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 44px;
-  color: var(--editor-muted);
-  font-size: 0.9375rem;
+  padding: 0 12px;
+  border: 1px solid var(--editor-line);
+  border-radius: var(--radius-xs);
+  background: var(--editor-panel);
+  color: var(--editor-ink);
+  font-size: 13px;
   font-weight: 500;
   text-decoration: none;
-  transition: color var(--duration-fast) var(--ease-out-quart);
+  transition: border-color 140ms ease, color 140ms ease;
 }
 
 .studio-index-page .index-contents a > span:last-child {
-  color: var(--stone-gray);
-  font-size: var(--type-meta);
-  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--editor-soft);
+  color: var(--atelier-vermilion);
+  font-family: var(--index-mono);
+  font-size: 11px;
 }
 
 .studio-index-page .index-resource-section {
-  margin-top: 28px;
+  margin-top: 24px;
 }
 
 .studio-index-page .index-resource-section + .index-resource-section {
@@ -265,9 +311,8 @@
 .studio-index-page .index-section-heading {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 8px 14px;
   padding-bottom: 14px;
   border-bottom: 2px solid var(--editor-ink);
 }
@@ -275,14 +320,21 @@
 .studio-index-page .index-section-heading h2 {
   flex: 1;
   margin: 0;
-  font-size: var(--type-heading);
-  font-weight: 650;
-  line-height: 1.35;
-  letter-spacing: -0.022em;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
   color: var(--editor-ink);
 }
 
-/* Tools Specimen Cards Grid (Container-Query Aware) */
+.studio-index-page .index-section-number {
+  font-family: var(--index-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--atelier-vermilion);
+}
+
+/* Tools Specimen Cards Grid */
 .studio-index-page .index-tool-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -292,15 +344,15 @@
 
 .studio-index-page .index-tool-entry {
   min-width: 0;
-  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  padding: 22px 24px;
+  padding: 20px 22px;
   border: 1px solid var(--editor-line);
+  border-radius: var(--radius-xs);
   background: var(--editor-panel);
   text-decoration: none;
   color: inherit;
-  transition: border-color var(--duration-fast) var(--ease-out-quart), background-color var(--duration-fast) var(--ease-out-quart);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .studio-index-page .index-tool-heading {
@@ -316,20 +368,20 @@
 .studio-index-page .index-tool-heading > svg {
   flex-shrink: 0;
   color: var(--stone-gray);
-  transition: color var(--duration-fast) var(--ease-out-quart), transform var(--duration-fast) var(--ease-out-quart);
+  transition: color 140ms ease, transform 140ms ease;
 }
 
 .studio-index-page .index-tool-heading h3 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.4;
   color: var(--editor-ink);
-  transition: color var(--duration-fast) var(--ease-out-quart);
+  transition: color 140ms ease;
 }
 
 .studio-index-page .index-tool-heading .index-location {
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .studio-index-page .index-tool-icon {
@@ -347,28 +399,37 @@
   color: var(--atelier-vermilion);
   background: var(--editor-soft);
   font-family: var(--index-mono);
-  font-size: 0.875rem;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .studio-index-page .index-tool-entry > p {
-  margin-top: 12px;
+  margin-top: 14px;
   color: var(--article-body);
-  font-size: var(--type-body);
-  line-height: 1.78;
-  text-wrap: pretty;
+  font-size: 14.5px;
+  line-height: 1.8;
 }
 
 .studio-index-page .index-pinned {
-  margin-top: 10px;
-  font-size: var(--type-meta);
-  font-weight: 600;
+  align-self: flex-start;
+  margin-top: 12px;
+  padding: 2px 8px;
+  border: 1px solid var(--atelier-vermilion-line);
+  border-radius: var(--radius-xs);
+  background: var(--atelier-vermilion-soft);
+  font-family: var(--index-mono);
+  font-size: 11px;
+  font-weight: 500;
   color: var(--atelier-vermilion);
 }
 
 .studio-index-page .index-tool-entry .index-tags {
   padding-top: 14px;
   margin-top: auto;
+}
+
+.studio-index-page .index-tool-entry .index-tags li {
+  background: var(--editor-soft);
 }
 
 /* Prompts Specimen Stack */
@@ -381,18 +442,18 @@
 /* Labs Workflow Ledger */
 .studio-index-page .index-lab-entry {
   display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr) 1.5rem;
+  grid-template-columns: 3.5rem minmax(0, 1fr) 1.5rem;
   align-items: start;
   gap: 20px;
-  padding: 24px 12px 24px 0;
+  padding: 26px 14px 26px 0;
   border-bottom: 1px solid var(--editor-line);
   text-decoration: none;
   color: inherit;
-  transition: background-color var(--duration-fast) var(--ease-out-quart), padding-left var(--duration-fast) var(--ease-out-quart);
+  transition: background-color 150ms ease, padding-left 150ms ease;
 }
 
-.studio-index-page .index-lab-entry > .index-category {
-  padding-top: 5px;
+.studio-index-page .index-lab-entry > .index-section-number {
+  padding-top: 3px;
 }
 
 .studio-index-page .index-related {
@@ -419,12 +480,13 @@
   }
 
   .studio-index-page .index-contents a:hover {
+    border-color: var(--atelier-vermilion-line);
     color: var(--atelier-vermilion);
   }
 
   .studio-index-page :is(.index-writing-entry, .index-lab-entry):hover {
     background: var(--editor-panel);
-    padding-left: 12px;
+    padding-left: 14px;
   }
 
   .studio-index-page :is(.index-writing-entry, .index-lab-entry):hover h2 {
@@ -437,8 +499,8 @@
   }
 
   .studio-index-page .index-tool-entry[href]:hover {
-    border-color: var(--editor-line-strong);
-    background: var(--editor-soft);
+    border-color: var(--atelier-vermilion-line);
+    box-shadow: var(--shadow-whisper);
   }
 
   .studio-index-page .index-tool-entry[href]:hover h3,
@@ -453,7 +515,7 @@
 
 @media (max-width: 840px) {
   .studio-index-page .index-project {
-    grid-template-columns: 2.75rem minmax(0, 1fr);
+    grid-template-columns: 3rem minmax(0, 1fr);
     gap: 16px;
   }
 
@@ -478,17 +540,21 @@
 @media (max-width: 640px) {
   .studio-index-page .index-project {
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    padding-block: 22px;
+    gap: 12px;
+    padding-block: 24px;
   }
 
   .studio-index-page .index-project-links {
     grid-column: 1;
   }
 
+  .studio-index-page .index-project-number {
+    font-size: 28px;
+  }
+
   .studio-index-page .index-writing-entry {
     grid-template-columns: minmax(0, 1fr) 1.25rem;
-    gap: 8px 12px;
+    gap: 8px 14px;
     padding-block: 20px;
   }
 
@@ -509,21 +575,7 @@
   }
 
   .studio-index-page .index-lab-entry {
-    grid-template-columns: minmax(0, 1fr) 1.25rem;
-    gap: 6px 12px;
-  }
-
-  .studio-index-page .index-lab-entry > .index-category {
-    grid-column: 1;
-    padding-top: 0;
-  }
-
-  .studio-index-page .index-lab-entry article {
-    grid-column: 1;
-  }
-
-  .studio-index-page .index-lab-entry .index-entry-arrow {
-    grid-column: 2;
-    grid-row: 2;
+    grid-template-columns: 2.25rem minmax(0, 1fr) 1.25rem;
+    gap: 12px;
   }
 }

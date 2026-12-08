@@ -73,7 +73,7 @@ export function SiteHeader({ navLinks, initialTheme = 'light' }: Props) {
           !pathname.startsWith('/editor'))))
 
   const renderLinks = () =>
-    links.map((link) => (
+    links.map((link, index) => (
       <Link
         key={link.url}
         href={link.url}
@@ -85,6 +85,9 @@ export function SiteHeader({ navLinks, initialTheme = 'light' }: Props) {
         data-active={isActiveLink(link.url) ? '' : undefined}
         className="min-h-11 min-w-11 public-nav-link"
       >
+        <span className="public-nav-index" aria-hidden="true">
+          {String(index + 1).padStart(2, '0')}
+        </span>
         <span className="public-nav-label">{link.label}</span>
       </Link>
     ))
@@ -132,7 +135,12 @@ export function SiteHeader({ navLinks, initialTheme = 'light' }: Props) {
           <span className="brand-mark" aria-hidden="true">
             晨<span className="brand-slash">/</span>
           </span>
-          <span className="brand-title">晨启AI</span>
+          <span className="brand-copy">
+            <span className="brand-title">晨启AI</span>
+            <span className="brand-tag" aria-hidden="true">
+              AI 工程手记
+            </span>
+          </span>
         </Link>
 
         <nav aria-label="主导航" className="public-desktop-nav">

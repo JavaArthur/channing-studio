@@ -82,22 +82,9 @@
 
 .command-actions-grid {
   min-width: 0;
-  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-}
-
-@container (max-width: 780px) {
-  .command-actions-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container (max-width: 440px) {
-  .command-actions-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .command-action-card {
@@ -133,14 +120,14 @@
   gap: 8px;
 }
 
-.command-action-head h2 {
-  font-size: 0.9375rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--editor-ink);
-  margin: 0;
+.command-action-code {
+  font-family: var(--font-mono-tech);
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+  color: var(--stone-gray);
 }
 
+.command-action-card.is-primary .command-action-code,
 .command-action-card.is-primary .command-action-icon {
   color: var(--atelier-vermilion);
 }
@@ -148,10 +135,27 @@
 .command-action-icon {
   color: var(--editor-muted);
   display: inline-flex;
-  transition: color var(--duration-fast) var(--ease-out-quart);
 }
 
-.command-action-card:hover .command-action-icon {
+.command-action-card h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--editor-ink);
+  margin: 2px 0 0;
+}
+
+.command-action-card h2 svg {
+  color: var(--stone-gray);
+  transition: transform 140ms ease, color 140ms ease;
+}
+
+.command-action-card:hover h2 svg {
+  transform: translate(2px, -2px);
   color: var(--atelier-vermilion);
 }
 
@@ -455,7 +459,6 @@
 
 .command-panel {
   min-width: 0;
-  container-type: inline-size;
   background: var(--editor-panel);
   border: 1px solid var(--editor-line);
   border-radius: var(--radius-sm);
@@ -667,15 +670,21 @@
   color: var(--stone-gray);
 }
 
-.command-surface-top h3 {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--editor-ink);
-  margin: 0;
+.command-surface-code {
+  font-family: var(--font-mono-tech);
+  font-size: 10px;
+  letter-spacing: 0.08em;
 }
 
 .command-surface-cell:hover .command-surface-top svg {
   color: var(--atelier-vermilion);
+}
+
+.command-surface-cell h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--editor-ink);
+  margin-top: 2px;
 }
 
 .command-surface-cell p {

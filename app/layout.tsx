@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css"
 import { GlobalShortcuts } from "@/components/GlobalShortcuts";
@@ -34,10 +34,6 @@ const geistMono = localFont({
 
 const SITE_URL = getSiteUrl()
 const SITE_DESCRIPTION = '从 Java 后端到 AI Agent，记录企业级 AI 落地、架构取舍与实战复盘的个人技术博客。'
-
-export const viewport: Viewport = {
-  colorScheme: 'light dark',
-};
 
 export const metadata: Metadata = {
   metadataBase: getSiteUrlObject(),

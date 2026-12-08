@@ -55,7 +55,7 @@ export function StudioHome({
 }: Props) {
   const mods = content.homeModules ?? DEFAULT_HOME_MODULES
 
-  // Lead Featured Essay (pluggable via mods.featuredEssay)
+  // Hero Right: Featured Essay (pluggable via mods.featuredEssay)
   const heroEssay = mods.featuredEssay ? posts[0] ?? null : null
 
   // Latest Writing Stream (pluggable via mods.writing, up to mods.writingLimit)
@@ -106,6 +106,18 @@ export function StudioHome({
   const showProjectsRow = visibleProjects.length > 0
   const showToolkitRow = toolkitItems.length > 0
 
+  // Dynamic gap-free section numbering (01 -> 02 -> 03 regardless of which modules are unplugged)
+  let sectionSeq = 0
+  const nextSeq = () => String(++sectionSeq).padStart(2, '0')
+  const writingSeq = showWritingRow ? nextSeq() : '01'
+  const projectsSeq = showProjectsRow ? nextSeq() : '02'
+  const toolkitSeq = showToolkitRow ? nextSeq() : '03'
+
+  const rawEyebrow = content.profile.eyebrow
+  const brandLabel =
+    !rawEyebrow || /channing|studio|工作室|工作台/i.test(rawEyebrow)
+      ? PUBLIC_PROFILE.brand
+      : rawEyebrow
   const cleanSubtitle =
     content.profile.subtitle &&
     !/channing|studio|工作室|工作台/i.test(content.profile.subtitle)
@@ -127,24 +139,45 @@ export function StudioHome({
       <SiteHeader navLinks={navLinks} initialTheme={initialTheme} />
 
       <main id="main-content" tabIndex={-1}>
-        {/* Editorial Blog Opening: Full-Width Architectural Masthead + Direct Lead Story */}
         <section className="atlas-cover" aria-labelledby="atlas-title">
           <div className="atlas-wrap">
-            <div className="atlas-masthead">
-              <h1 id="atlas-title" className="atlas-hero-headline">
-                <KeepWords text={PUBLIC_PROFILE.headline.replace('，', '，\n')} />
-              </h1>
+            {/* Top Blog Edition Strip */}
+            <div className="atlas-edition">
+              <p className="atlas-edition-code">
+                <span className="atlas-edition-tick" aria-hidden="true" />
+                {brandLabel} · 个人技术博客与实战手记
+              </p>
+              <span className="atlas-edition-meta">
+                {cleanSubtitle} · {PUBLIC_PROFILE.experience}
+              </span>
+            </div>
 
-              <div className="atlas-masthead-foot">
-                <div className="atlas-masthead-copy">
-                  <p className="atlas-statement">{PUBLIC_PROFILE.intro}</p>
-                  <p className="atlas-provenance">
-                    <span>{PUBLIC_PROFILE.experience}</span>
-                    <span className="atlas-provenance-sep" aria-hidden="true">
-                      ·
-                    </span>
-                    <span>{PUBLIC_PROFILE.publication}</span>
-                  </p>
+            {/* Asymmetric Blog Hero: Personal Intro (Left) + Featured Essay Dossier (Right) */}
+            <div
+              className="atlas-cover-grid"
+              data-single={!mods.featuredEssay ? 'true' : undefined}
+            >
+              <div className="atlas-intro">
+                <div className="atlas-author-plate">
+                  <span className="atlas-monograph-name">
+                    {PUBLIC_PROFILE.brand}
+                    <span aria-hidden="true">.</span>
+                  </span>
+                  <span className="atlas-role-pill">AI 工程实战博客</span>
+                </div>
+
+                <h1 id="atlas-title" className="atlas-hero-headline">
+                  <KeepWords text={PUBLIC_PROFILE.headline} />
+                </h1>
+
+                <p className="atlas-statement">{PUBLIC_PROFILE.intro}</p>
+
+                <div className="atlas-provenance">
+                  <span>{PUBLIC_PROFILE.experience}</span>
+                  <span className="atlas-provenance-sep" aria-hidden="true">
+                    /
+                  </span>
+                  <span>{PUBLIC_PROFILE.publication}</span>
                 </div>
 
                 <div className="atlas-intro-links">
@@ -163,64 +196,59 @@ export function StudioHome({
                       <ArrowUpRight size={15} aria-hidden="true" />
                     )}
                   </Link>
-                  <div className="atlas-intro-sublinks">
-                    <Link href="/about" className="atlas-cta-inline">
-                      关于作者
-                      <ArrowUpRight size={14} aria-hidden="true" />
-                    </Link>
-                    <a href="/feed.xml" className="atlas-cta-inline">
-                      <Rss size={14} aria-hidden="true" />
-                      RSS 订阅
-                    </a>
-                  </div>
+                  <Link href="/about" className="atlas-cta-secondary">
+                    关于作者 <ArrowUpRight size={15} aria-hidden="true" />
+                  </Link>
+                  <a href="/feed.xml" className="atlas-cta-inline">
+                    <Rss size={14} aria-hidden="true" />
+                    RSS 订阅
+                  </a>
                 </div>
               </div>
-            </div>
 
-            {mods.featuredEssay &&
-              (heroEssay ? (
-                <article
-                  className="atlas-featured"
-                  aria-labelledby="atlas-featured-title"
-                >
-                  <div className="atlas-featured-rail">
-                    <span className="atlas-featured-kicker">精选长文</span>
-                    <div className="atlas-essay-meta">
-                      <time
-                        dateTime={new Date(
-                          heroEssay.published_at * 1000,
-                        ).toISOString()}
-                      >
-                        {formatDate(heroEssay.published_at)}
-                      </time>
-                      <span>{heroEssay.category || '技术手记'}</span>
-                      <span>约 {heroReadingMinutes} 分钟阅读</span>
-                    </div>
-                  </div>
+              {mods.featuredEssay &&
+                (heroEssay ? (
+                  <article
+                    className="atlas-featured"
+                    aria-labelledby="atlas-featured-title"
+                  >
+                    <div className="atlas-featured-inner">
+                      <div className="atlas-file-top">
+                        <span className="atlas-file-label">
+                          精选长文 // FEATURED ESSAY
+                        </span>
+                        <span className="atlas-essay-category">
+                          {heroEssay.category || '技术手记'}
+                        </span>
+                      </div>
 
-                  <div className="atlas-featured-body">
-                    <h2 id="atlas-featured-title">
-                      <Link
-                        href={`/${heroEssay.slug}`}
-                        className="atlas-featured-link"
-                      >
-                        {heroEssay.title}
-                      </Link>
-                    </h2>
+                      <div className="atlas-essay-meta">
+                        <time
+                          dateTime={new Date(
+                            heroEssay.published_at * 1000,
+                          ).toISOString()}
+                        >
+                          {formatDate(heroEssay.published_at)}
+                        </time>
+                        <span aria-hidden="true">·</span>
+                        <span>约 {heroReadingMinutes} 分钟阅读</span>
+                      </div>
 
-                    {heroEssay.description && (
-                      <p className="atlas-project-summary">
-                        {heroEssay.description}
-                      </p>
-                    )}
+                      <h2 id="atlas-featured-title">
+                        <Link
+                          href={`/${heroEssay.slug}`}
+                          className="atlas-featured-link"
+                        >
+                          {heroEssay.title}
+                        </Link>
+                      </h2>
 
-                    <div className="atlas-featured-footer">
-                      <Link
-                        href={`/${heroEssay.slug}`}
-                        className="min-h-11 atlas-essay-cta"
-                      >
-                        阅读全文 <ArrowUpRight size={15} aria-hidden="true" />
-                      </Link>
+                      {heroEssay.description && (
+                        <p className="atlas-project-summary">
+                          {heroEssay.description}
+                        </p>
+                      )}
+
                       {heroEssay.tags && heroEssay.tags.length > 0 && (
                         <ul className="atlas-tags" aria-label="文章标签">
                           {heroEssay.tags.slice(0, 4).map((tag) => (
@@ -228,49 +256,69 @@ export function StudioHome({
                           ))}
                         </ul>
                       )}
+
+                      <div className="atlas-featured-footer">
+                        <Link
+                          href={`/${heroEssay.slug}`}
+                          className="min-h-11 atlas-essay-cta"
+                        >
+                          阅读全文 <ArrowUpRight size={15} aria-hidden="true" />
+                        </Link>
+                        <span className="atlas-page-corner" aria-hidden="true">
+                          01
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ) : (
-                <div className="atlas-empty">
-                  <div className="atlas-featured-rail">
-                    <span className="atlas-featured-kicker">精选长文</span>
-                    <span className="atlas-essay-meta">持续更新</span>
-                  </div>
-                  <div className="atlas-featured-body">
+                  </article>
+                ) : (
+                  <div className="atlas-empty">
+                    <div className="atlas-file-top">
+                      <span className="atlas-file-label">
+                        精选长文 // FEATURED ESSAY
+                      </span>
+                      <span className="atlas-essay-category">持续更新</span>
+                    </div>
                     <p className="atlas-empty-copy">
                       围绕企业级 AI Agent 编排、知识工程与高可靠后端架构的实战长文正在整理发布中。
                     </p>
                     <div className="atlas-empty-actions">
                       <Link href="/writing">
-                        进入文章归档 <ArrowUpRight size={15} aria-hidden="true" />
+                        进入文章归档 <ArrowUpRight size={16} aria-hidden="true" />
                       </Link>
                       <Link href="/about">
-                        了解作者履历 <ArrowUpRight size={15} aria-hidden="true" />
+                        了解作者履历 <ArrowUpRight size={16} aria-hidden="true" />
                       </Link>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+            </div>
           </div>
         </section>
 
-        {/* Latest Writing Stream + Optional Focus Areas Side Rail */}
+        {/* Section 01: Latest Writing Stream + Optional Focus Areas Side Rail */}
         {showWritingRow && (
           <div className="atlas-reading atlas-wrap">
             {mods.writing && writingPosts.length > 0 && (
               <section className="atlas-writing" aria-labelledby="latest-writing">
                 <div className="atlas-section-heading">
-                  <h2 id="latest-writing">最新技术手记</h2>
+                  <div>
+                    <p className="atlas-section-marker">
+                      {`${writingSeq} // LATEST WRITING · 最新文章`}
+                    </p>
+                    <h2 id="latest-writing">最新技术手记</h2>
+                  </div>
                   <Link href="/writing">
                     查看全部文章 <ArrowUpRight size={15} aria-hidden="true" />
                   </Link>
                 </div>
 
                 <ol className="atlas-writing-list">
-                  {writingPosts.map((post) => (
+                  {writingPosts.map((post, index) => (
                     <li key={post.slug}>
                       <Link href={`/${post.slug}`}>
+                        <span className="atlas-note-number" aria-hidden="true">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
                         <div className="atlas-note-body">
                           <div className="atlas-writing-meta">
                             <time
@@ -280,7 +328,6 @@ export function StudioHome({
                             >
                               {formatDate(post.published_at)}
                             </time>
-                            <span aria-hidden="true">·</span>
                             <span className="atlas-note-category">
                               {post.category || '随笔'}
                             </span>
@@ -290,7 +337,7 @@ export function StudioHome({
                         </div>
                         <ArrowUpRight
                           className="atlas-note-arrow"
-                          size={18}
+                          size={20}
                           aria-hidden="true"
                         />
                       </Link>
@@ -303,13 +350,23 @@ export function StudioHome({
             {focusCapabilities.length > 0 && (
               <aside className="atlas-practice" aria-labelledby="atlas-practice-title">
                 <div className="atlas-practice-head">
+                  <p className="atlas-section-marker">
+                    {mods.writing && writingPosts.length > 0
+                      ? 'FOCUS AREAS // 写作关注'
+                      : `${writingSeq} // FOCUS AREAS · 写作关注`}
+                  </p>
                   <h2 id="atlas-practice-title">长期深耕与记录的方向</h2>
                 </div>
 
                 <dl className="atlas-practice-list">
                   {focusCapabilities.map((capability, index) => (
                     <div key={`${capability.title}-${index}`}>
-                      <dt>{capability.title}</dt>
+                      <dt>
+                        <span aria-hidden="true">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                        {capability.title}
+                      </dt>
                       <dd>{capability.description}</dd>
                     </div>
                   ))}
@@ -326,14 +383,19 @@ export function StudioHome({
           </div>
         )}
 
-        {/* Pluggable: Side Projects & Open Source */}
+        {/* Section 02 (Pluggable): Side Projects & Open Source */}
         {showProjectsRow && (
           <section
             className="atlas-projects-section atlas-wrap"
             aria-labelledby="selected-work"
           >
             <div className="atlas-section-heading">
-              <h2 id="selected-work">开源工具与工程实践</h2>
+              <div>
+                <p className="atlas-section-marker">
+                  {`${projectsSeq} // SIDE PROJECTS · 开源与实践`}
+                </p>
+                <h2 id="selected-work">开源工具与工程实践</h2>
+              </div>
               <Link href="/work">
                 全部项目 <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
@@ -344,46 +406,54 @@ export function StudioHome({
               data-count={visibleProjects.length}
               aria-labelledby="selected-work"
             >
-              {visibleProjects.map((project) => (
+              {visibleProjects.map((project, index) => (
                 <li key={project.slug}>
-                  <div className="atlas-project-card">
-                    <div className="atlas-index-top">
-                      <span className="atlas-index-slug">{project.slug}</span>
-                      <span className="atlas-status" data-status={project.status}>
-                        {PORTFOLIO_STATUS_LABELS[project.status]}
+                  <div className="atlas-index-top">
+                    <div className="atlas-index-id">
+                      <span className="atlas-index-num">
+                        {String(index + 1).padStart(2, '0')}
                       </span>
+                      <span className="atlas-index-slug">{project.slug}</span>
                     </div>
-                    <h3>{project.title}</h3>
-                    {project.summary && <p>{project.summary}</p>}
-                    {project.tags.length > 0 && (
-                      <ul className="atlas-mini-tags" aria-label="技术标签">
-                        {project.tags.slice(0, 4).map((tag) => (
-                          <li key={tag}>{tag}</li>
-                        ))}
-                      </ul>
-                    )}
-                    <ProjectLinks project={project} />
+                    <span className="atlas-status" data-status={project.status}>
+                      {PORTFOLIO_STATUS_LABELS[project.status]}
+                    </span>
                   </div>
+                  <h3>{project.title}</h3>
+                  {project.summary && <p>{project.summary}</p>}
+                  {project.tags.length > 0 && (
+                    <ul className="atlas-mini-tags" aria-label="技术标签">
+                      {project.tags.slice(0, 4).map((tag) => (
+                        <li key={tag}>{tag}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <ProjectLinks project={project} />
                 </li>
               ))}
             </ol>
           </section>
         )}
 
-        {/* Pluggable: Toolkit (Tools & Prompts) */}
+        {/* Section 03 (Pluggable): Toolkit (Tools & Prompts) */}
         {showToolkitRow && (
           <section
             className="atlas-resources atlas-wrap"
             aria-labelledby="selected-resources"
           >
             <div className="atlas-section-heading">
-              <h2 id="selected-resources">
-                {mods.tools && mods.prompts
-                  ? '常用利器与提示词'
-                  : mods.tools
-                    ? '常用效率利器'
-                    : '实战提示词样本'}
-              </h2>
+              <div>
+                <p className="atlas-section-marker">
+                  {`${toolkitSeq} // TOOLKIT · 常用百宝箱`}
+                </p>
+                <h2 id="selected-resources">
+                  {mods.tools && mods.prompts
+                    ? '常用利器与提示词'
+                    : mods.tools
+                      ? '常用效率利器'
+                      : '实战提示词样本'}
+                </h2>
+              </div>
               <div className="atlas-resource-links">
                 {mods.tools && (
                   <Link href="/tools">
@@ -403,8 +473,13 @@ export function StudioHome({
                 <li key={`${item.title}-${index}`}>
                   <StudioLink href={item.href} className="atlas-resource">
                     <div className="atlas-resource-top">
-                      <span className="atlas-resource-kind">{item.type}</span>
-                      <ArrowUpRight size={15} className="atlas-resource-arrow" aria-hidden="true" />
+                      <span className="atlas-resource-code">
+                        ITEM // {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <span className="atlas-resource-badge">
+                        {item.type}
+                        <ArrowUpRight size={14} aria-hidden="true" />
+                      </span>
                     </div>
                     <h3>{item.title}</h3>
                     {item.description && <p>{item.description}</p>}

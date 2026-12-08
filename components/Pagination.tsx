@@ -22,48 +22,45 @@ export function Pagination({ currentPage, totalPages, basePath }: PaginationProp
     page === 1 ? basePath : `${basePath}${basePath.includes('?') ? '&' : '?'}page=${page}`
 
   return (
-    <nav
-      className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mt-12 tabular-nums"
-      aria-label="分页导航"
-    >
+    <nav className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mt-12" aria-label="分页导航">
       {currentPage > 1 && (
         <Link
           href={href(currentPage - 1)}
-          className="min-h-11 min-w-11 inline-flex items-center px-3 py-2 text-sm rounded-[var(--radius-xs)] text-[var(--editor-muted)] hover:text-[var(--editor-ink)] hover:bg-[var(--editor-soft)] transition-colors duration-150"
+          className="min-h-11 min-w-11 inline-flex items-center px-2.5 sm:px-3 py-2 text-sm rounded-lg text-[var(--editor-muted)] hover:text-[var(--editor-ink)] hover:bg-[var(--editor-soft)] transition-all duration-150"
         >
-          ← <span className="hidden sm:inline ml-1">上一页</span>
+          ← <span className="hidden xs:inline">上一页</span>
         </Link>
       )}
 
       {pages.map((p, i) =>
         p === '...' ? (
-          <span key={`dot-${i}`} className="px-2 text-[var(--stone-gray)]" aria-hidden="true">
-            …
+          <span key={`dot-${i}`} className="px-2 text-[var(--stone-gray)]">
+            ...
           </span>
         ) : (
           <Link
             key={p}
             href={href(p)}
-            aria-current={p === currentPage ? 'page' : undefined}
-            className={`min-h-11 min-w-11 inline-flex items-center justify-center px-3 py-2 text-sm rounded-[var(--radius-xs)] transition-colors duration-150 ${
+            className={`min-h-11 min-w-11 inline-flex items-center min-w-[2rem] sm:min-w-[2.25rem] px-2 sm:px-3 py-2 text-sm text-center rounded-lg transition-all duration-150 ${
               p === currentPage
-                ? 'bg-[var(--editor-ink)] text-[var(--editor-panel)] font-semibold'
+                ? 'bg-[var(--editor-ink)] text-[var(--editor-panel)] font-semibold shadow-sm'
                 : 'text-[var(--editor-muted)] hover:text-[var(--editor-ink)] hover:bg-[var(--editor-soft)]'
             }`}
           >
             {p}
           </Link>
-        ),
+        )
       )}
 
       {currentPage < totalPages && (
         <Link
           href={href(currentPage + 1)}
-          className="min-h-11 min-w-11 inline-flex items-center px-3 py-2 text-sm rounded-[var(--radius-xs)] text-[var(--editor-muted)] hover:text-[var(--editor-ink)] hover:bg-[var(--editor-soft)] transition-colors duration-150"
+          className="min-h-11 min-w-11 inline-flex items-center px-2.5 sm:px-3 py-2 text-sm rounded-lg text-[var(--editor-muted)] hover:text-[var(--editor-ink)] hover:bg-[var(--editor-soft)] transition-all duration-150"
         >
-          <span className="hidden sm:inline mr-1">下一页</span> →
+          <span className="hidden xs:inline">下一页</span> →
         </Link>
       )}
     </nav>
   )
 }
+

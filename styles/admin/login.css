@@ -27,6 +27,10 @@
 .studio-login {
   min-height: 100dvh;
   background-color: var(--background);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--editor-line) 42%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--editor-line) 42%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
   color: var(--editor-ink);
   display: flex;
   flex-direction: column;
@@ -112,9 +116,9 @@
 
 .vault-subtitle {
   margin-top: 12px;
-  font-size: 0.875rem;
+  font-size: 13px;
   color: var(--editor-muted);
-  line-height: 1.65;
+  line-height: 1.6;
 }
 
 .vault-telemetry {
@@ -150,7 +154,7 @@
 }
 
 .vault-field label {
-  font-size: 0.8125rem;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--editor-ink);
 }
@@ -195,7 +199,7 @@
 }
 
 .studio-login-feedback {
-  font-size: 0.8125rem;
+  font-size: 12.5px;
   line-height: 1.6;
   color: var(--editor-muted);
 }
@@ -244,27 +248,28 @@
   background: var(--atelier-rail);
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .vault-back-link {
-  min-height: 44px;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 12.5px;
   color: var(--editor-muted);
-  text-decoration: none;
-  transition: color var(--duration-fast) var(--ease-out-quart);
+  transition: color 120ms ease;
 }
 
 .vault-back-link:hover {
-  color: var(--atelier-vermilion);
+  color: var(--editor-ink);
 }
 
 .vault-stamp {
-  font-size: 0.8125rem;
+  font-family: var(--font-mono-tech);
+  font-size: 10px;
+  letter-spacing: 0.08em;
   color: var(--stone-gray);
 }
 

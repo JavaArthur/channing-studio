@@ -24,12 +24,13 @@ export function StudioShell({
   navLinks,
   initialTheme,
   children,
+  eyebrow,
   meta,
   className = '',
 }: StudioShellProps) {
   return (
     <div
-      className={`studio-site public-page min-h-[100dvh] bg-[var(--background)] text-[var(--foreground)] flex flex-col ${className}`}
+      className={`studio-site public-page min-h-screen bg-[var(--background)] text-[var(--foreground)] flex flex-col ${className}`}
     >
       <SiteHeader initialTheme={initialTheme} navLinks={navLinks} studioMode />
       <main
@@ -38,14 +39,24 @@ export function StudioShell({
         className="studio-page-main mx-auto w-full flex-1"
       >
         <header className="studio-page-heading">
+          {(eyebrow || meta) && (
+            <div className="public-page-strip">
+              {eyebrow ? (
+                <p className="public-page-eyebrow">
+                  <span className="public-eyebrow-tick" aria-hidden="true" />
+                  {eyebrow}
+                </p>
+              ) : (
+                <span />
+              )}
+              {meta && <span className="public-page-meta">{meta}</span>}
+            </div>
+          )}
           <div className="studio-page-heading-body">
             <h1 className="studio-page-title">
               <KeepWords text={title} />
             </h1>
-            <div className="studio-page-lead">
-              <p className="studio-page-description">{description}</p>
-              {meta && <p className="public-page-meta">{meta}</p>}
-            </div>
+            <p className="studio-page-description">{description}</p>
           </div>
         </header>
         <div className="public-page-content">{children}</div>

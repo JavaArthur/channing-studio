@@ -199,8 +199,7 @@ export default async function PostPage({
   const renderedHtml = stripLeadingTitleHeading(post.html, post.title)
 
   return (
-    <div className="public-article min-h-[100dvh] bg-[var(--background)] flex flex-col">
-      <div className="article-reading-progress" aria-hidden="true" />
+    <div className="public-article min-h-screen bg-[var(--background)] flex flex-col">
       <SiteHeader
         initialTheme={requestTheme}
         navLinks={headerData.navLinks}
@@ -285,7 +284,7 @@ export default async function PostPage({
                 <ArrowLeft size={14} aria-hidden="true" />
                 返回文章归档
               </Link>
-              <span>{PUBLIC_PROFILE.brand} · 技术长文</span>
+              <span>{`${PUBLIC_PROFILE.brand} // 技术长文`}</span>
             </div>
 
             <header className="article-header">
@@ -302,22 +301,22 @@ export default async function PostPage({
                     {activeCategorySlug ? (
                       <Link
                         href={`/category/${activeCategorySlug}`}
-                        className="hit-area-44 article-category-link"
+                        className="hit-area-44 article-category-chip"
                       >
                         {post.category}
                       </Link>
                     ) : (
-                      <span className="article-category-link">{post.category}</span>
+                      <span className="article-category-chip">{post.category}</span>
                     )}
-                    <span aria-hidden="true">·</span>
+                    <span aria-hidden="true">/</span>
                   </>
                 )}
                 <time dateTime={new Date(post.published_at * 1000).toISOString()}>
                   {formatDate(post.published_at)}
                 </time>
-                <span aria-hidden="true">·</span>
-                <span>约 {readingMinutes} 分钟阅读</span>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true">/</span>
+                <span>约 {readingMinutes} 分钟</span>
+                <span aria-hidden="true">/</span>
                 <span>{post.view_count} 次阅读</span>
                 <DownloadMarkdown title={post.title} html={post.html} />
               </div>
@@ -349,7 +348,7 @@ export default async function PostPage({
             />
 
             <div className="article-endmark">
-              <span>全文完 · {PUBLIC_PROFILE.brand}</span>
+              <span>END OF ESSAY · {PUBLIC_PROFILE.brand}</span>
               <div className="article-endmark-links">
                 <Link href="/writing">
                   <ArrowLeft size={14} aria-hidden="true" />
